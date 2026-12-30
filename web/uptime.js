@@ -95,6 +95,7 @@ function remember() {
     );
   } catch {}
 }
+let lastDirectory;
 function directory() {
   if (!data) return;
   const term = $("#query").value.trim().toLowerCase(),
@@ -108,9 +109,26 @@ function directory() {
         value.toLowerCase().includes(term),
       ),
   );
+  const list = $("#list");
+  const key = JSON.stringify([
+    data.monitors.length > 0,
+    entries.map(({ monitor, current, history, uptime24 }) => [
+      monitor.id,
+      monitor.name,
+      current.status,
+      pct(uptime24),
+      history.length,
+      history.slice(-60).map((sample) => sample.status),
+    ]),
+  ]);
+  const id = selected();
+  const active = entries.some(({ monitor }) => monitor.id === id)
+    ? location.hash
+    : undefined;
+  if (key === lastDirectory && list.querySelector(".active")?.hash === active)
+    return;
   $("#count").textContent =
     entries.length + " monitor" + (entries.length === 1 ? "" : "s");
-  const list = $("#list");
   const focused = list.contains(document.activeElement)
     ? document.activeElement.hash
     : null;
@@ -130,7 +148,7 @@ function directory() {
         "aria-label",
         link.title + " · " + pct(uptime24) + " uptime",
       );
-      link.classList.toggle("active", selected() === m.id);
+      link.classList.toggle("active", id === m.id);
       return link;
     }),
   );
@@ -147,6 +165,7 @@ function directory() {
         data.monitors.length ? "No matching monitors." : "No monitors yet.",
       ),
     );
+  lastDirectory = key;
 }
 function table(headers, rows, empty) {
   if (!rows.length) return el("p", "empty", empty);
