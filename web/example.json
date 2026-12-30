@@ -1,0 +1,33 @@
+{
+  "version": 1,
+  "title": "Home lab",
+  "groups": [
+    {
+      "name": "Infrastructure",
+      "icon": "server",
+      "links": [
+        { "name": "Proxmox", "url": "https://pve.home.arpa:8006" },
+        { "name": "Uptime Kuma", "url": "http://uptime.home.arpa" },
+        { "name": "AdGuard Home", "url": "http://dns.home.arpa" }
+      ]
+    },
+    {
+      "name": "Media",
+      "icon": "play",
+      "links": [
+        { "name": "Jellyfin", "url": "http://media.home.arpa:8096" },
+        { "name": "Downloads", "url": "http://downloads.home.arpa" },
+        { "name": "Library", "url": "http://library.home.arpa" }
+      ]
+    },
+    {
+      "name": "Workspace",
+      "icon": "code",
+      "links": [
+        { "name": "Home Assistant", "url": "http://home.home.arpa:8123" },
+        { "name": "T3 Code", "url": "http://code.home.arpa" },
+        { "name": "GitHub", "url": "https://github.com" }
+      ]
+    }
+  ]
+}
