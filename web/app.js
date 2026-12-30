@@ -111,7 +111,7 @@ const search = el("input");
 search.type = "search";
 search.placeholder = "Find a service…";
 search.setAttribute("aria-label", "Find a service");
-search.oninput = renderGroups;
+search.oninput = filterGroups;
 $("#finder").append(icon("search"), search, el("kbd", "/"));
 document.addEventListener("keydown", (event) => {
   if (
@@ -132,7 +132,7 @@ document.addEventListener("keydown", (event) => {
     event.target === search &&
     search.value.trim()
   ) {
-    $("#groups a")?.click();
+    $("#groups .row:not([hidden]) a")?.click();
   }
 });
 const modal = $("dialog");
@@ -172,7 +172,7 @@ function openSearch() {
 function clearSearch() {
   finder.hidden = true;
   search.value = "";
-  renderGroups();
+  filterGroups();
 }
 finder.append(tool("Close search", "close", clearSearch));
 search.onkeydown = (e) => {
@@ -598,11 +598,38 @@ watchReadings((data) => {
     if (sub.textContent !== summary(link)) sub.textContent = summary(link);
   }
 });
+function filterGroups() {
+  const q = search.value.trim().toLowerCase();
+  const root = $("#groups");
+  let visible = false;
+  for (const section of root.querySelectorAll("section")) {
+    let matches = 0;
+    for (const row of section.querySelectorAll(".row")) {
+      const hide = !row.dataset.search.includes(q);
+      if (row.hidden !== hide) row.hidden = hide;
+      if (!hide) matches++;
+    }
+    const count = section.querySelector(".count");
+    if (count.textContent !== String(matches)) count.textContent = matches;
+    const hide = !!q && !matches;
+    if (section.hidden !== hide) section.hidden = hide;
+    if (!hide) visible = true;
+  }
+  const empty = root.querySelector(".empty");
+  if (visible) empty?.remove();
+  else {
+    const message =
+      activity && !q
+        ? "No live readings yet. Configure a service integration to see its activity."
+        : "No matching services.";
+    if (!empty) root.append(el("p", message, "empty"));
+    else if (empty.textContent !== message) empty.textContent = message;
+  }
+}
 function renderGroups() {
   cancelDrag?.();
   const root = $("#groups");
   root.replaceChildren();
-  const q = search.value.trim().toLowerCase();
   root.classList.add("launcher");
   root.classList.toggle("editing", editing);
   root.classList.toggle("compact", compact && !activity);
@@ -625,11 +652,11 @@ function renderGroups() {
     const list = el("div", null, "list");
     group.links.forEach((link, j) => {
       if (activity && !editing && !readings[link.url]) return;
-      if (
-        ![link.name, link.url, group.name].join(" ").toLowerCase().includes(q)
-      )
-        return;
       const row = el("div", null, "row");
+      if (!editing)
+        row.dataset.search = [link.name, link.url, group.name]
+          .join(" ")
+          .toLowerCase();
       const item = editing
         ? button("", () => editLink(group, link), "item")
         : el("a", null, "item");
@@ -657,22 +684,13 @@ function renderGroups() {
       list.append(row);
     });
     if (list.childElementCount) section.append(list);
-    else if (q || activity) return;
+    else if (activity) return;
     if (!editing) title.append(el("span", list.childElementCount, "count"));
     if (!list.childElementCount)
       section.append(button("+ Add link", () => editLink(group)));
     root.append(section);
   });
-  if (!root.childElementCount)
-    root.append(
-      el(
-        "p",
-        activity && !q
-          ? "No live readings yet. Configure a service integration to see its activity."
-          : "No matching services.",
-        "empty",
-      ),
-    );
+  if (search.value || !root.childElementCount) filterGroups();
 }
 function exportBoard() {
   const a = el("a");
