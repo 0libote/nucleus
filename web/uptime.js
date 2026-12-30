@@ -358,16 +358,24 @@ function detail(entry) {
   ];
 }
 let lastDetail;
-function render(fresh = false) {
+function render(source = "navigation") {
   if (!data) return;
   const entry = data.monitors.find((e) => e.monitor.id === selected());
   if (!entry && selected() && selected() !== "overview") {
-    if (loading && !fresh) return;
+    if (loading && source === "navigation") return;
     history.replaceState(null, "", "#overview");
   }
   remember();
   $("#overviewLink").classList.toggle("active", !entry);
-  directory();
+  if (source === "snapshot") directory();
+  else {
+    const list = $("#list");
+    list.querySelector(".active")?.classList.remove("active");
+    if (entry)
+      Array.from(list.children)
+        .find((link) => link.hash === location.hash)
+        ?.classList.add("active");
+  }
   const detailKey = entry && JSON.stringify(entry);
   if (entry && detailKey === lastDetail) return;
   lastDetail = detailKey;
@@ -425,7 +433,7 @@ async function refresh() {
     if (load !== loading) return;
     if (response.status === 304 && data) {
       $("#error").textContent = "";
-      if ($("#view").dataset.id !== selected()) render(true);
+      if ($("#view").dataset.id !== selected()) render("unchanged");
       return;
     }
     await checkResponse(response);
@@ -460,7 +468,7 @@ async function refresh() {
     }
     tags.value = last || "";
     if (tags.selectedIndex < 0) tags.selectedIndex = 0;
-    render(true);
+    render("snapshot");
     if (initial) revealSelection();
   } catch (error) {
     if (load === loading) {
