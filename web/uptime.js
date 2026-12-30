@@ -95,6 +95,7 @@ function remember() {
     );
   } catch {}
 }
+let directoryKeys = [];
 function directory() {
   if (!data) return;
   const term = $("#query").value.trim().toLowerCase(),
@@ -115,25 +116,43 @@ function directory() {
     ? document.activeElement.hash
     : null;
   const top = list.scrollTop;
-  list.replaceChildren(
-    ...entries.map(({ monitor: m, current, history, uptime24 }) => {
-      const link = monitorLink(
-        m,
-        row(
-          el("b", "", m.name),
-          el("small", "rate " + current.status, pct(uptime24)),
-        ),
-        strip(history, "mini"),
-      );
-      link.title = m.name + " · " + states[current.status];
-      link.setAttribute(
-        "aria-label",
-        link.title + " · " + pct(uptime24) + " uptime",
-      );
-      link.classList.toggle("active", selected() === m.id);
-      return link;
-    }),
+  const id = selected();
+  const keys = entries.map(({ monitor: m, current, history, uptime24 }) =>
+    JSON.stringify([
+      m.id,
+      m.name,
+      current.status,
+      pct(uptime24),
+      history.length,
+      history.slice(-60).map((sample) => sample.status),
+    ]),
   );
+  if (!entries.length || entries.length !== directoryKeys.length)
+    list.replaceChildren();
+  entries.forEach(({ monitor: m, current, history, uptime24 }, index) => {
+    const previous = list.children[index];
+    if (previous && keys[index] === directoryKeys[index]) {
+      previous.classList.toggle("active", id === m.id);
+      return;
+    }
+    const link = monitorLink(
+      m,
+      row(
+        el("b", "", m.name),
+        el("small", "rate " + current.status, pct(uptime24)),
+      ),
+      strip(history, "mini"),
+    );
+    link.title = m.name + " · " + states[current.status];
+    link.setAttribute(
+      "aria-label",
+      link.title + " · " + pct(uptime24) + " uptime",
+    );
+    link.classList.toggle("active", id === m.id);
+    if (previous) previous.replaceWith(link);
+    else list.append(link);
+  });
+  directoryKeys = keys;
   list.scrollTop = top;
   if (focused)
     Array.from(list.children)
