@@ -1,0 +1,90 @@
+:root {
+  color-scheme: light;
+  background-color: #e0efff;
+  --scroll-thumb: #577399;
+  --scroll-track: #1539660a;
+  --picker-highlight: #005ddd18;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  background-color: #0b1733;
+  --scroll-thumb: #94afd4;
+  --scroll-track: #c9dcff0d;
+  --picker-highlight: #76caff24;
+}
+:root {
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+:is(#list, .scroll, #review details > div, dialog, textarea) {
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+}
+:is(#list, .scroll, #review details > div, dialog, textarea):hover {
+  scrollbar-color: var(--muted) var(--scroll-track);
+}
+select {
+  min-height: 44px;
+  cursor: pointer;
+}
+select:disabled {
+  cursor: default;
+}
+select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (forced-colors: none) {
+  .orbit-pickers select:not([multiple], [size]),
+  .orbit-pickers select:not([multiple], [size])::picker(select) {
+    appearance: base-select;
+  }
+  .orbit-pickers select::picker-icon {
+    color: var(--muted);
+  }
+  .orbit-pickers select::picker(select) {
+    scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+    color: inherit;
+    font: inherit;
+    background: var(--sheet);
+    backdrop-filter: blur(22px) saturate(142%);
+    box-shadow:
+      var(--shadow),
+      0 10px 28px #06193226;
+    border: 1px solid var(--line, var(--rim));
+    border-radius: 16px;
+    padding: 5px;
+    margin-block: 5px;
+    max-height: min(360px, 50dvh);
+    max-width: calc(100vw - 16px);
+    overflow: auto;
+    scrollbar-width: thin;
+  }
+  .orbit-pickers select:not([multiple], [size]) option {
+    border-radius: 11px;
+    min-height: 44px;
+    padding: 9px 12px;
+    gap: 12px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    cursor: pointer;
+  }
+  .orbit-pickers select:not([multiple], [size]) option:disabled {
+    cursor: default;
+  }
+  .orbit-pickers select:not([multiple], [size]) option::checkmark {
+    order: 1;
+    margin-inline-start: auto;
+    color: var(--accent);
+  }
+  .orbit-pickers select:not([multiple], [size]) option:checked {
+    background: var(--picker-highlight);
+    font-weight: 600;
+  }
+  .orbit-pickers
+    select:not([multiple], [size])
+    option:enabled:is(:hover, :focus-visible) {
+    background: var(--picker-highlight);
+    outline: 2px solid var(--accent);
+    outline-offset: -2px;
+  }
+}

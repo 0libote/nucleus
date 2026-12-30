@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Uptime · Nucleus</title>
+    <link rel="preload" href="/api/uptime" as="fetch" crossorigin />
+    <script src="/theme.js"></script>
+    <link rel="stylesheet" href="/uptime.css" />
+    <link rel="stylesheet" href="/shared.css" />
+    <script type="module" src="/uptime.js"></script>
+  </head>
+  <body>
+    <header>
+      <nav>
+        <a href="#overview" class="brand"
+          ><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
+            <rect width="32" height="32" rx="16" fill="#35e6af" />
+            <path
+              d="M4 17h6l4-10 5 18 3-8h6"
+              fill="none"
+              stroke="#12392f"
+              stroke-width="2.5"
+              stroke-linejoin="round"
+            /></svg
+          >Uptime</a
+        >
+        <a href="/" class="home">Nucleus</a>
+        <a id="kuma" hidden target="_blank" rel="noreferrer">Open Kuma ↗</a>
+        <button id="theme" aria-label="Toggle color theme">
+          <svg
+            width="20"
+            height="20"
+            viewBox="0 0 24 24"
+            aria-hidden="true"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <path class="moon" d="M21 14A9 9 0 0 1 10 3a9 9 0 1 0 11 11Z" />
+            <g class="sun">
+              <circle cx="12" cy="12" r="4" />
+              <path
+                d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+              />
+            </g>
+          </svg>
+        </button>
+      </nav>
+    </header>
+    <main>
+      <aside>
+        <div class="row">
+          <button id="add" disabled class="primary">＋ Add monitor</button
+          ><button id="browse" aria-expanded="false" aria-controls="directory">
+            Monitors
+          </button>
+        </div>
+        <section id="directory">
+          <a id="overviewLink" href="#overview">Overview</a>
+          <input
+            type="search"
+            id="query"
+            aria-label="Search monitors"
+            placeholder="Search monitors…"
+          />
+          <div class="row">
+            <select id="status" aria-label="Filter by status">
+              <option value="">All states</option></select
+            ><select id="tag" aria-label="Filter by tag">
+              <option value="">All tags</option>
+            </select>
+          </div>
+          <div class="row muted">
+            <small id="count">Monitors</small><small>24h uptime</small>
+          </div>
+          <div id="list" aria-busy="true"></div>
+        </section>
+      </aside>
+      <article>
+        <p role="alert" id="error"></p>
+        <div id="view" aria-busy="true">
+          <p role="status">Loading monitors…</p>
+          <div class="panel" aria-hidden="true"></div>
+          <div class="panel" aria-hidden="true"></div>
+          <div class="panel" aria-hidden="true"></div>
+        </div>
+      </article>
+    </main>
+    <dialog aria-labelledby="heading">
+      <form>
+        <h2 id="heading"></h2>
+        <div id="fields"></div>
+        <p role="alert" id="problem"></p>
+        <footer>
+          <button id="cancel" type="button">Cancel</button
+          ><button class="primary" type="submit">Save monitor</button>
+        </footer>
+      </form>
+    </dialog>
+  </body>
+</html>

@@ -1,0 +1,7 @@
+{
+  "startup_ms": 100,
+  "idle_rss_mib": 10,
+  "idle_cpu_percent": 0.1,
+  "index_p95_ms": 5,
+  "board_p95_ms": 5
+}

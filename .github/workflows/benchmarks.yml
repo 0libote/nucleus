@@ -1,0 +1,22 @@
+name: Performance benchmarks
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  benchmark:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: cargo build --release --locked
+      - name: Measure release binary and enforce budgets
+        run: python3 benchmarks/run.py > "$RUNNER_TEMP/results.json"
+      - name: Save measurements
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nucleus-benchmarks
+          path: ${{ runner.temp }}/results.json

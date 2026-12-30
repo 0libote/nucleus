@@ -1,3 +1,8 @@
+mod adapters;
+mod engine;
+#[cfg(feature = "uptime")]
+mod uptime;
+
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, State},
@@ -157,6 +162,27 @@ async fn save(
     Ok(StatusCode::NO_CONTENT)
 }
 
+fn fingerprint(bytes: &[u8]) -> u64 {
+    use std::hash::{DefaultHasher, Hash, Hasher};
+    let mut hash = DefaultHasher::new();
+    bytes.hash(&mut hash);
+    hash.finish()
+}
+
+fn versioned_page(html: &str, assets: &[(&str, &str)]) -> String {
+    let mut page = html.to_owned();
+    for &(path, body) in assets.iter().chain(&[
+        ("/theme.js", include_str!("../web/theme.js")),
+        ("/shared.css", include_str!("../web/shared.css")),
+    ]) {
+        page = page.replace(
+            path,
+            &format!("{path}?v={:x}", fingerprint(body.as_bytes())),
+        );
+    }
+    page
+}
+
 async fn guard(headers: HeaderMap, req: axum::extract::Request, next: Next) -> Response {
     if headers.get(header::HOST).and_then(|h| h.to_str().ok()) != Some(ADDRESS)
         || headers
@@ -165,12 +191,35 @@ async fn guard(headers: HeaderMap, req: axum::extract::Request, next: Next) -> R
     {
         return StatusCode::FORBIDDEN.into_response();
     }
+    let asset = matches!(
+        req.uri().path(),
+        "/style.css"
+            | "/app.js"
+            | "/live.js"
+            | "/theme.js"
+            | "/shared.css"
+            | "/uptime.css"
+            | "/uptime.js"
+            | "/Day.webp"
+            | "/Night.webp"
+    ) || (req.uri().path().starts_with("/status/")
+        && req.uri().path().ends_with("/style.css"));
+    let versioned = req.uri().query().is_some_and(|q| q.starts_with("v="));
     let mut response = next.run(req).await;
     response.headers_mut().insert(header::CONTENT_SECURITY_POLICY,
         "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'".parse().unwrap());
+    let policy = if asset && response.status().is_success() {
+        if versioned {
+            "private, max-age=86400, immutable"
+        } else {
+            "private, max-age=3600"
+        }
+    } else {
+        "no-store"
+    };
     response
         .headers_mut()
-        .insert(header::CACHE_CONTROL, "no-store".parse().unwrap());
+        .insert(header::CACHE_CONTROL, policy.parse().unwrap());
     response
 }
 
@@ -186,8 +235,98 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         [] => (),
         _ => return Err("Usage: nucleus [check path.json]".into()),
     }
+    let adapters = adapters::load()?;
+    let live = engine::start(
+        adapters.keys().cloned().collect(),
+        std::time::Duration::from_secs(30),
+        move |id| {
+            let adapter = adapters[&id].clone();
+            async move { adapter.fetch().await }
+        },
+    );
+    let live_js = include_str!("../web/live.js");
+    let app_js = include_str!("../web/app.js").replace(
+        "./live.js",
+        &format!("./live.js?v={:x}", fingerprint(live_js.as_bytes())),
+    );
+    let index_html = versioned_page(
+        include_str!("../web/index.html"),
+        &[
+            ("/app.js", &app_js),
+            ("/live.js", live_js),
+            ("/style.css", include_str!("../web/style.css")),
+        ],
+    );
+    let app_js = axum::body::Bytes::from(app_js);
+    #[cfg(feature = "uptime")]
+    let (index, live) = if std::env::var("NUCLEUS_UPTIME").as_deref() == Ok("1") {
+        let page = index_html.replace(
+            "<div id=\"finder\" hidden>",
+            r#"<a class="uptime-link" href="/uptime">Uptime</a><div id="finder" hidden>"#,
+        );
+        (axum::body::Bytes::from(page), live.merge(uptime::routes()?))
+    } else {
+        (axum::body::Bytes::from(index_html), live)
+    };
+    #[cfg(not(feature = "uptime"))]
+    let index = axum::body::Bytes::from(index_html);
     let app = Router::new()
-        .route("/", get(async || Html(include_str!("../web/index.html"))))
+        .route(
+            "/Day.webp",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "image/webp")],
+                    include_bytes!("../web/art/Day.webp").as_slice(),
+                )
+            }),
+        )
+        .route(
+            "/Night.webp",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "image/webp")],
+                    include_bytes!("../web/art/Night.webp").as_slice(),
+                )
+            }),
+        )
+        .route(
+            "/art-license",
+            get(async || include_str!("../web/art/LICENSE")),
+        )
+        .route(
+            "/theme.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../web/theme.js"),
+                )
+            }),
+        )
+        .route(
+            "/shared.css",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/css")],
+                    include_str!("../web/shared.css"),
+                )
+            }),
+        )
+        .route(
+            "/live.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../web/live.js"),
+                )
+            }),
+        )
+        .route(
+            "/",
+            get(move || {
+                let page = index.clone();
+                async move { Html(page) }
+            }),
+        )
         .route(
             "/style.css",
             get(async || {
@@ -199,11 +338,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .route(
             "/app.js",
-            get(async || {
-                (
-                    [(header::CONTENT_TYPE, "text/javascript")],
-                    include_str!("../web/app.js"),
-                )
+            get(move || {
+                std::future::ready(([(header::CONTENT_TYPE, "text/javascript")], app_js.clone()))
             }),
         )
         .route(
@@ -226,6 +362,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             }),
         )
         .with_state(Pending::default())
+        .merge(live)
         .layer(DefaultBodyLimit::max(256 * 1024))
         .layer(middleware::from_fn(guard));
     let listener = tokio::net::TcpListener::bind(ADDRESS).await?;

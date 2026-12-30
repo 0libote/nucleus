@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Nucleus</title>
+<script src="/theme.js"></script>
+<style>
+*{box-sizing:border-box}
+body{margin:0;min-height:100svh;display:grid;place-items:center;font:16px system-ui;background:radial-gradient(ellipse at top,#cbe5ff,transparent 70%),#eff3fb;color:#102341}
+main{width:min(24rem,92vw);padding:2rem;border-radius:1.5rem;background:#ffffffed;box-shadow:0 20px 64px #17335816}
+strong{display:flex;align-items:center;gap:.6rem;color:#075bce}
+h1{font-size:1.65rem;letter-spacing:-.04em;margin:2rem 0 1rem}
+label{display:block;font-weight:550;font-size:.9rem;margin-top:1rem}
+input,button{font:inherit;width:100%;padding:.8rem;border:1px solid #899bb4;border-radius:.65rem;margin-top:.4rem}
+button{background:#075bce;color:white;font-weight:600;border:none;cursor:pointer}
+button:hover{background:#034da9}
+p{color:#ac1d36;font-size:.9rem}
+:root[data-theme=dark] body{color-scheme:dark;color:#eef6ff;background:radial-gradient(ellipse at top,#153866,transparent 70%),#081326}:root[data-theme=dark] main{background:#102341d9}:root[data-theme=dark] strong{color:#76caff}:root[data-theme=dark] p{color:#ffacac}
+body,:root[data-theme=dark] body{background:#e0efff url(/Day.webp) center/cover no-repeat}
+:root[data-theme=dark] body{background-color:#0b1733;background-image:url(/Night.webp)}
+main{backdrop-filter:blur(24px);border:1px solid #ffffff36}
+</style>
+<main>
+<strong><svg viewBox="0 0 32 32" width="32" height="32" aria-hidden="true"><circle cx="16" cy="16" r="5" fill="currentColor"/><g fill="none" stroke="currentColor" stroke-width="1.6"><ellipse cx="16" cy="16" rx="15" ry="8" transform="rotate(45 16 16)"/><ellipse cx="16" cy="16" rx="15" ry="8" transform="rotate(-45 16 16)"/></g></svg>Nucleus</strong>
+<h1>Sign in</h1>
+<form method="post">
+<label for="user">Username</label>
+<input id="user" name="username" autocomplete="username" required autofocus>
+<label for="password">Password</label>
+<input id="password" name="password" type="password" autocomplete="current-password" required>
+<p role="alert"><!--error--></p>
+<button>Sign in</button>
+</form>
+</main>
+</html>

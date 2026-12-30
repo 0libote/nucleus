@@ -1,2 +1,5 @@
 /target/
 /dashboard.json*
+
+/monitors.json*
+/uptime.sqlite*

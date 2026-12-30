@@ -3,7 +3,10 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width,initial-scale=1" />
   <title>Nucleus</title>
+  <script src="/theme.js"></script>
   <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/shared.css" />
+  <link rel="modulepreload" href="/live.js" />
   <script type="module" src="/app.js"></script>
   <header>
     <div class="bar">
@@ -28,18 +31,29 @@
           </g></svg
         >Nucleus</strong
       >
-      <nav></nav>
+      <div id="finder" hidden></div>
+      <nav aria-label="Dashboard tools"></nav>
     </div>
   </header>
   <main>
-    <div class="hero">
-      <canvas aria-hidden="true" width="1120" height="380"></canvas
-      ><small id="mode"></small>
-      <h1></h1>
+    <div class="heading">
+      <div>
+        <small><span id="mode"></span></small>
+        <h1></h1>
+      </div>
+      <div id="tools"></div>
     </div>
-    <div id="tools"></div>
+
     <p role="alert" id="error"></p>
-    <div id="groups"></div>
+    <div id="review" aria-live="polite"></div>
+    <div id="groups" class="launcher" aria-busy="true">
+      <section role="status" aria-label="Loading dashboard">
+        <h2></h2>
+        <div class="list" aria-hidden="true">
+          <i></i><i></i><i></i><i></i><i></i>
+        </div>
+      </section>
+    </div>
   </main>
   <dialog>
     <form aria-labelledby="heading">
@@ -52,4 +66,6 @@
       </footer>
     </form>
   </dialog>
+  <dialog id="sheet" closedby="any" aria-labelledby="sheet-title"></dialog>
+  <div id="dock" role="navigation" aria-label="Views"></div>
 </html>

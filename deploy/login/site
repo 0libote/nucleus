@@ -1,0 +1,140 @@
+# Include once in the http context. Replace 192.0.2.10 throughout.
+map $http_origin $nucleus_bad_origin {
+    default 1;
+    "" 0;
+    "https://192.0.2.10:7575" 0;
+}
+map "$remote_user:$request_method:$request_uri" $nucleus_denied {
+    default 1;
+    ~^: 0;
+    ~^oliver: 0;
+    ~^homarr-agent:GET:/(agent\.md|example\.json|board|draft)$ 0;
+    ~^homarr-agent:POST:/draft$ 0;
+}
+map "$request_method:$uri" $nucleus_login_key {
+    "POST:/login" $binary_remote_addr;
+    default "";
+}
+limit_req_zone $nucleus_login_key zone=nucleus_login:1m rate=6r/m;
+limit_req_zone $binary_remote_addr zone=nucleus_basic:1m rate=5r/s;
+
+server {
+    listen 127.0.0.1:7579;
+    access_log off;
+    error_log /dev/null;
+    location = /verify {
+        if ($remote_user != oliver) { return 403; }
+        auth_basic "Nucleus";
+        auth_basic_user_file /etc/nginx/nucleus/users;
+        empty_gif;
+    }
+    location / { return 404; }
+}
+
+server {
+    listen 192.0.2.10:7575 ssl;
+    server_name 192.0.2.10;
+    ssl_certificate /etc/nginx/nucleus/fullchain.pem;
+    ssl_certificate_key /etc/nginx/nucleus/key.pem;
+    ssl_protocols TLSv1.2 TLSv1.3;
+    error_page 497 =308 https://192.0.2.10:7575$request_uri;
+
+    if ($http_host != "192.0.2.10:7575") { return 403; }
+    if ($nucleus_bad_origin) { return 403; }
+    if ($nucleus_denied) { return 403; }
+
+    allow 192.168.1.0/24;
+    deny all;
+    access_log off;
+    error_log /dev/null;
+    client_max_body_size 256k;
+    gzip on;
+    gzip_types text/css text/javascript application/json;
+    gzip_vary on;
+    limit_req_status 429;
+
+    proxy_set_header Host 127.0.0.1:7576;
+    proxy_set_header Origin "";
+    proxy_set_header Authorization "";
+    proxy_set_header Cookie "";
+    proxy_set_header Accept-Encoding "";
+    proxy_buffering off;
+    sub_filter_types text/javascript application/javascript text/plain;
+    sub_filter_once off;
+    sub_filter 'http://127.0.0.1:7576' 'https://192.0.2.10:7575';
+
+    location = /theme.js {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:7576/theme.js;
+    }
+    location ~ ^/(Day|Night)[.]webp$ {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:7576;
+    }
+    location = /healthz {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:7576/;
+    }
+    location ~ ^/status/homelab(/(style[.]css|status[.]json|badge[.]svg))?$ {
+        limit_except GET { deny all; }
+        proxy_pass http://127.0.0.1:7576;
+    }
+    location ~ ^/boards/home-lab(/settings)?/?$ { return 302 /; }
+
+    location = /session.js {
+        limit_except GET { deny all; }
+        proxy_pass_request_headers off;
+        proxy_hide_header Cache-Control;
+        add_header Cache-Control "private, max-age=3600";
+        proxy_pass http://127.0.0.1:7578/session.js;
+    }
+    location ~ ^/(login|logout)$ {
+        limit_req zone=nucleus_login burst=5 nodelay;
+        client_max_body_size 4k;
+        proxy_pass_request_headers off;
+        proxy_set_header Cookie $http_cookie;
+        proxy_set_header Origin $http_origin;
+        proxy_set_header Content-Type $content_type;
+        proxy_pass http://127.0.0.1:7578;
+    }
+    location = /_session {
+        internal;
+        proxy_pass_request_body off;
+        proxy_pass_request_headers off;
+        proxy_set_header Content-Length "";
+        proxy_set_header Cookie $http_cookie;
+        proxy_pass http://127.0.0.1:7578/check;
+    }
+    location @basic {
+        limit_req zone=nucleus_basic burst=30 nodelay;
+        auth_basic "Nucleus";
+        auth_basic_user_file /etc/nginx/nucleus/users;
+        proxy_pass http://127.0.0.1:7576;
+    }
+    location @signin {
+        if ($uri = /) { return 302 /login; }
+        if ($uri = /uptime) { return 302 /login?next=uptime; }
+        return 401;
+    }
+    location / {
+        # Explicit credentials take precedence over cookies, even when invalid.
+        error_page 418 = @basic;
+        if ($http_authorization != "") { return 418; }
+        auth_request /_session;
+        error_page 401 = @signin;
+        sub_filter 'http://127.0.0.1:7576' 'https://192.0.2.10:7575';
+        sub_filter '</title>' '</title><script defer src="/session.js"></script>';
+        proxy_pass http://127.0.0.1:7576;
+    }
+}
+server {
+ listen 127.0.0.1:7577;
+ location = /healthz {
+  proxy_set_header Host 192.0.2.10:7575;
+  proxy_ssl_verify on;
+  proxy_ssl_name nucleus;
+  proxy_ssl_trusted_certificate /etc/nginx/nucleus/fullchain.pem;
+  proxy_pass https://192.0.2.10:7575;
+ }
+ location / {return 404;}
+}
