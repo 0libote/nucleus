@@ -19,7 +19,7 @@ lto = "thin"
 strip = true
 
 [features]
-uptime = ["dep:hickory-proto", "dep:tokio-tungstenite", "dep:x509-parser", "dep:rusqlite", "dep:getrandom", "tokio/process", "tokio/io-util", "reqwest/json"]
+uptime = ["serde_json/raw_value", "dep:hickory-proto", "dep:tokio-tungstenite", "dep:x509-parser", "dep:rusqlite", "dep:getrandom", "tokio/process", "tokio/io-util", "reqwest/json"]
 
 [dependencies.rusqlite]
 version = "0.37"

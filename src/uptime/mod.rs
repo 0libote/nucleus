@@ -139,6 +139,29 @@ fn missing() -> Failure {
     (StatusCode::NOT_FOUND, "Unknown monitor".into())
 }
 
+struct Row {
+    monitor: Value,
+    current: Value,
+    data: history::Summary,
+}
+
+#[derive(Serialize)]
+struct Snapshot<'a> {
+    channels: Vec<String>,
+    kuma_url: &'a Option<String>,
+    monitors: Vec<MonitorView<'a>>,
+}
+
+#[derive(Serialize)]
+struct MonitorView<'a> {
+    current: &'a Value,
+    history: &'a serde_json::value::RawValue,
+    incidents: &'a serde_json::value::RawValue,
+    monitor: &'a Value,
+    uptime24: Option<f64>,
+    uptime30: Option<f64>,
+}
+
 impl Service {
     async fn database<T: Send + 'static>(
         &self,
@@ -149,7 +172,7 @@ impl Service {
             .await
             .map_err(|_| "Storage task failed")?
     }
-    async fn snapshot(&self) -> Result<Value, String> {
+    async fn snapshot(&self) -> Result<Vec<Row>, String> {
         let entries = self
             .entries
             .lock()
@@ -158,26 +181,27 @@ impl Service {
             .map(|e| (e.config.clone(), e.current.clone()))
             .collect::<Vec<_>>();
         let time = now();
-        let monitors = self
-            .database(move |db| {
-                entries
-                    .into_iter()
-                    .map(|(m, mut s)| {
-                        let mut item = db.summary(&m.id, time)?;
-                        if !m.paused && alerts::maintenance(&m, time) {
-                            s.status = "maintenance".into();
-                        } else if !m.paused && time - s.time > (m.interval * 2 + m.timeout) as i64 {
-                            s.status = "unknown".into();
-                            s.message = "Check overdue".into();
-                        }
-                        item["monitor"] = json!(m);
-                        item["current"] = json!(s);
-                        Ok(item)
+        self.database(move |db| {
+            db.refresh()?;
+            entries
+                .into_iter()
+                .map(|(m, mut s)| {
+                    let data = db.snapshot(&m.id, time)?;
+                    if !m.paused && alerts::maintenance(&m, time) {
+                        s.status = "maintenance".into();
+                    } else if !m.paused && time - s.time > (m.interval * 2 + m.timeout) as i64 {
+                        s.status = "unknown".into();
+                        s.message = "Check overdue".into();
+                    }
+                    Ok(Row {
+                        monitor: json!(m),
+                        current: json!(s),
+                        data,
                     })
-                    .collect::<Result<Vec<_>, String>>()
-            })
-            .await?;
-        Ok(json!({"monitors":monitors,"channels":self.alerts.names(),"kuma_url":self.kuma}))
+                })
+                .collect()
+        })
+        .await
     }
     async fn record(
         &self,
@@ -395,7 +419,22 @@ async fn snapshot_response(
     State(app): State<App>,
     headers: HeaderMap,
 ) -> Result<Response, Failure> {
-    let snapshot = app.snapshot().await.map_err(internal)?;
+    let rows = app.snapshot().await.map_err(internal)?;
+    let snapshot = Snapshot {
+        channels: app.alerts.names(),
+        kuma_url: &app.kuma,
+        monitors: rows
+            .iter()
+            .map(|r| MonitorView {
+                current: &r.current,
+                history: &r.data.series.history,
+                incidents: &r.data.series.incidents,
+                monitor: &r.monitor,
+                uptime24: r.data.uptime24,
+                uptime30: r.data.uptime30,
+            })
+            .collect(),
+    };
     let bytes = serde_json::to_vec(&snapshot).map_err(|e| internal(e.to_string()))?;
     let tag = format!("\"{:x}\"", super::fingerprint(&bytes));
     let unchanged = headers
@@ -414,7 +453,8 @@ async fn snapshot_response(
 }
 
 pub fn routes() -> Result<Router, String> {
-    let db = history::History::open(std::path::Path::new("uptime.sqlite"))?;
+    let mut db = history::History::open(std::path::Path::new("uptime.sqlite"))?;
+    db.refresh()?;
     let configs: Vec<Monitor> = match fs::read(FILE) {
         Ok(bytes) => serde_json::from_slice(&bytes).map_err(|e| e.to_string())?,
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => vec![],
@@ -433,8 +473,12 @@ pub fn routes() -> Result<Router, String> {
             return Err("Monitor IDs must be unique hexadecimal values".into());
         }
         m.validate()?;
-        let data = db.summary(&m.id, now())?;
-        let down = data["incidents"][0]["end"].is_null() && data["incidents"][0].is_object();
+        let data = db.snapshot(&m.id, now())?;
+        let down = data
+            .series
+            .outages
+            .first()
+            .is_some_and(|i| i["end"].is_null());
         entries.push(Entry::new(m, down));
     }
     let mut client = reqwest::Client::builder()
@@ -461,7 +505,21 @@ pub fn routes() -> Result<Router, String> {
     let public = app.clone();
     let pages = status::routes(move || {
         let app = public.clone();
-        Box::pin(async move { app.snapshot().await })
+        Box::pin(async move {
+            let rows = app.snapshot().await?;
+            let monitors = rows
+                .into_iter()
+                .map(|r| {
+                    json!({
+                        "monitor": r.monitor, "current": r.current,
+                        "uptime24": r.data.uptime24, "uptime30": r.data.uptime30,
+                        "history": r.data.series.statuses,
+                        "incidents": r.data.series.outages,
+                    })
+                })
+                .collect::<Vec<_>>();
+            Ok(json!({"monitors":monitors}))
+        })
     })?;
     let page = axum::body::Bytes::from(super::versioned_page(
         include_str!("../../web/uptime.html"),

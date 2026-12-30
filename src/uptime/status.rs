@@ -146,9 +146,13 @@ fn windows(value: &Value, maintenance: bool) -> Vec<Window> {
 const STATES: [&str; 6] = ["up", "paused", "maintenance", "pending", "unknown", "down"];
 
 fn status(sample: &Value) -> &'static str {
+    state(&sample["status"])
+}
+
+fn state(value: &Value) -> &'static str {
     STATES
         .into_iter()
-        .find(|&s| sample["status"] == s)
+        .find(|&s| value == s)
         .unwrap_or("unknown")
 }
 
@@ -218,7 +222,7 @@ impl Page {
                                 .as_array()
                                 .into_iter()
                                 .flatten()
-                                .map(status)
+                                .map(state)
                                 .collect(),
                             incidents: windows(&row["incidents"], false),
                             maintenance: windows(&row["monitor"]["options"]["maintenance"], true),
@@ -385,7 +389,7 @@ mod tests {
                 {"monitor":{"id":"deadbeef","name":"private","target":"private","options":{
                     "token":"private","maintenance":[{"start":2,"end":3,"note":"private"}]}},
                  "current":{"time":100,"status":"up","message":"private"},
-                 "history":[{"status":"down"},{"status":"private"},{"status":"up"}],
+                 "history":["down","private","up"],
                  "uptime24":99.8,"uptime30":null,
                  "incidents":[{"start":1,"end":null,"message":"private"}]},
                 {"monitor":{"id":"abc"},"current":{"status":"down"}}

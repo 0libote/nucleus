@@ -1,12 +1,53 @@
 use super::Sample;
 use rusqlite::{Connection, OptionalExtension, Result as SqlResult, params};
+use serde_json::value::{RawValue, to_raw_value};
 use serde_json::{Value, json};
-use std::path::Path;
+use std::{collections::HashMap, path::Path, sync::Arc};
 
 const HOUR: i64 = 3600;
 const DAY: i64 = 24 * HOUR;
 
-pub struct History(Connection);
+pub struct History {
+    db: Connection,
+    cache: Cache,
+}
+
+pub struct Summary {
+    pub series: Arc<Series>,
+    pub uptime24: Option<f64>,
+    pub uptime30: Option<f64>,
+}
+
+#[derive(Default)]
+struct Cache {
+    rows: HashMap<String, Arc<Series>>,
+    version: i64,
+    bytes: usize,
+    purged_at: i64,
+}
+
+pub struct Series {
+    from: i64,
+    until: i64,
+    pub statuses: Vec<String>,
+    pub outages: Vec<Value>,
+    pub history: Box<RawValue>,
+    pub incidents: Box<RawValue>,
+}
+
+impl Series {
+    fn bytes(&self) -> usize {
+        self.history.get().len() + self.incidents.get().len()
+    }
+}
+
+impl Cache {
+    fn forget(&mut self, id: &str) {
+        if let Some(old) = self.rows.remove(id) {
+            self.bytes -= old.bytes();
+        }
+    }
+}
 
 fn error(e: rusqlite::Error) -> String {
     e.to_string()
@@ -36,15 +77,20 @@ impl History {
              CREATE INDEX IF NOT EXISTS incidents_monitor ON incidents(id,start,(end IS NULL),recovery);
              CREATE INDEX IF NOT EXISTS incidents_expiry ON incidents(end);",
         ).map_err(error)?;
-        Ok(Self(db))
+        Ok(Self {
+            db,
+            cache: Cache::default(),
+        })
     }
 
     pub fn record(&mut self, id: &str, s: &Sample) -> Result<(), String> {
-        self.insert(id, s).map_err(error)
+        self.insert(id, s).map_err(error)?;
+        self.cache.forget(id);
+        Ok(())
     }
 
     fn insert(&mut self, id: &str, s: &Sample) -> SqlResult<()> {
-        let tx = self.0.transaction()?;
+        let tx = self.db.transaction()?;
         tx.execute(
             "INSERT INTO samples(id,time,status,latency,message) VALUES(?,?,?,?,?)",
             params![id, s.time, s.status, s.latency, s.message],
@@ -59,30 +105,100 @@ impl History {
             )?;
             update_incidents(&tx, id, s, seq)?;
         }
-        tx.execute("DELETE FROM samples WHERE time < ?", [s.time - 7 * DAY])?;
+        let samples = tx.execute("DELETE FROM samples WHERE time < ?", [s.time - 7 * DAY])?;
         tx.execute(
             "DELETE FROM hourly WHERE hour < ?",
             [s.time.div_euclid(HOUR) - 90 * 24],
         )?;
-        tx.execute("DELETE FROM incidents WHERE end < ?", [s.time - 90 * DAY])?;
-        tx.commit()
+        let incidents = tx.execute("DELETE FROM incidents WHERE end < ?", [s.time - 90 * DAY])?;
+        tx.commit()?;
+        if samples + incidents > 0 {
+            self.cache.purged_at = self.cache.purged_at.max(s.time);
+        }
+        Ok(())
     }
 
     pub fn remove(&mut self, id: &str) -> Result<(), String> {
-        let tx = self.0.transaction().map_err(error)?;
+        let tx = self.db.transaction().map_err(error)?;
         for table in ["samples", "hourly", "incidents"] {
             tx.execute(&format!("DELETE FROM {table} WHERE id=?"), [id])
                 .map_err(error)?;
         }
-        tx.commit().map_err(error)
+        tx.commit().map_err(error)?;
+        self.cache.forget(id);
+        Ok(())
     }
 
-    pub fn summary(&self, id: &str, now: i64) -> Result<Value, String> {
-        self.read(id, now).map_err(error)
+    pub fn refresh(&mut self) -> Result<(), String> {
+        let version = self
+            .db
+            .query_row("PRAGMA data_version", [], |row| row.get(0))
+            .map_err(error)?;
+        if self.cache.version != version {
+            self.cache = Cache {
+                version,
+                ..Cache::default()
+            };
+        }
+        Ok(())
     }
 
-    fn read(&self, id: &str, now: i64) -> SqlResult<Value> {
-        let mut recent = self.0.prepare_cached(
+    pub fn snapshot(&mut self, id: &str, now: i64) -> Result<Summary, String> {
+        // The partial 30-day bucket can change every second without a write.
+        Ok(Summary {
+            uptime24: self.uptime(id, now - DAY, now).map_err(error)?,
+            uptime30: self.uptime(id, now - 30 * DAY, now).map_err(error)?,
+            series: self.series(id, now)?,
+        })
+    }
+
+    fn series(&mut self, id: &str, now: i64) -> Result<Arc<Series>, String> {
+        // After a clock rollback, another monitor's retention sweep can affect this window.
+        if now < self.cache.purged_at {
+            self.cache.rows.clear();
+            self.cache.bytes = 0;
+            self.cache.purged_at = 0;
+        }
+        if let Some(row) = self
+            .cache
+            .rows
+            .get(id)
+            .filter(|row| (row.from..row.until).contains(&now))
+        {
+            return Ok(row.clone());
+        }
+        self.cache.forget(id);
+        let (history, incidents, until) = self.read(id, now).map_err(error)?;
+        let row = Arc::new(Series {
+            from: now,
+            until,
+            statuses: history.iter().map(|s| s.status.clone()).collect(),
+            outages: incidents
+                .iter()
+                .map(|i| json!({"start":i["start"],"end":i["end"]}))
+                .collect(),
+            history: to_raw_value(&json!(history)).map_err(|e| e.to_string())?,
+            incidents: to_raw_value(&incidents).map_err(|e| e.to_string())?,
+        });
+        if self.cache.bytes + row.bytes() <= 512 * 1024 && self.cache.rows.len() < 256 {
+            self.cache.bytes += row.bytes();
+            self.cache.rows.insert(id.into(), row.clone());
+        }
+        Ok(row)
+    }
+
+    fn read(&self, id: &str, now: i64) -> SqlResult<(Vec<Sample>, Vec<Value>, i64)> {
+        let mut until = self
+            .db
+            .prepare_cached(
+                "SELECT min(t) FROM (
+                SELECT min(time) t FROM samples WHERE id=?1 AND time>?2
+                UNION ALL SELECT min(start) FROM incidents WHERE id=?1 AND start>?2
+            )",
+            )?
+            .query_row(params![id, now], |row| row.get::<_, Option<i64>>(0))?
+            .unwrap_or(i64::MAX);
+        let mut recent = self.db.prepare_cached(
             "SELECT time,status,latency,message FROM samples WHERE id=? AND time BETWEEN ? AND ?
              ORDER BY time DESC,seq DESC LIMIT 60",
         )?;
@@ -97,14 +213,24 @@ impl History {
             })?
             .collect::<SqlResult<Vec<_>>>()?;
         history.reverse();
+        if let Some(first) = history.first() {
+            until = until.min(first.time.saturating_add(7 * DAY + 1));
+        }
 
-        let mut outages = self.0.prepare_cached(
+        let mut outages = self.db.prepare_cached(
             "SELECT start,end,message FROM incidents WHERE id=? AND start<=? AND (end IS NULL OR end>=?)
              ORDER BY start DESC,(end IS NULL) DESC,recovery DESC LIMIT 60",
         )?;
         let incidents = outages
             .query_map(params![id, now, now - 90 * DAY], |row| {
                 let end: Option<i64> = row.get(1)?;
+                if let Some(t) = end {
+                    until = until.min(if t > now {
+                        t
+                    } else {
+                        t.saturating_add(90 * DAY + 1)
+                    });
+                }
                 Ok(json!({
                     "start": row.get::<_, i64>(0)?,
                     "end": end.filter(|t| *t <= now),
@@ -112,16 +238,24 @@ impl History {
                 }))
             })?
             .collect::<SqlResult<Vec<_>>>()?;
-        let uptime24 = self.uptime(id, now - DAY, now)?;
-        let uptime30 = self.uptime(id, now - 30 * DAY, now)?;
+        Ok((history, incidents, until))
+    }
+
+    #[cfg(test)]
+    fn summary(&mut self, id: &str, now: i64) -> Result<Value, String> {
+        let Summary {
+            series,
+            uptime24,
+            uptime30,
+        } = self.snapshot(id, now)?;
         Ok(
-            json!({ "history":history, "uptime24":uptime24, "uptime30":uptime30, "incidents":incidents }),
+            json!({"history":series.history,"incidents":series.incidents,"uptime24":uptime24,"uptime30":uptime30}),
         )
     }
 
     fn uptime(&self, id: &str, since: i64, now: i64) -> SqlResult<Option<f64>> {
         // Use raw checks for recent partial hours. Only the oldest 30-day bucket needs interpolation.
-        self.0
+        self.db
             .prepare_cached(
                 "WITH counts AS (
                 SELECT status, CASE
@@ -294,8 +428,9 @@ mod tests {
         db.record("a", &sample(3, "down")).unwrap();
         db.record("b", &sample(91 * DAY, "up")).unwrap();
         for table in ["samples", "hourly"] {
-            let n: i64 =
-                db.0.query_row(
+            let n: i64 = db
+                .db
+                .query_row(
                     &format!("SELECT count(*) FROM {table} WHERE id='a'"),
                     [],
                     |r| r.get(0),
@@ -328,5 +463,69 @@ mod tests {
                 .len(),
             2
         );
+    }
+    #[test]
+    fn reuse_tracks_visibility_and_inclusive_retention() {
+        let mut db = memory();
+        db.record("a", &sample(10, "down")).unwrap();
+        db.record("a", &sample(15, "up")).unwrap();
+        let empty = db.summary("a", 9).unwrap();
+        assert_eq!(empty["history"], json!([]));
+        let open = db.summary("a", 10).unwrap();
+        assert_eq!(open["incidents"][0]["end"], Value::Null);
+        assert_eq!(db.summary("a", 14).unwrap(), open);
+        assert_eq!(db.summary("a", 15).unwrap()["incidents"][0]["end"], 15);
+        assert_eq!(db.summary("a", 9).unwrap(), empty);
+        for (key, edge) in [("history", 7 * DAY + 15), ("incidents", 90 * DAY + 15)] {
+            assert_ne!(db.summary("a", edge).unwrap()[key], json!([]));
+            assert_eq!(db.summary("a", edge + 1).unwrap()[key], json!([]));
+        }
+    }
+
+    #[test]
+    fn only_changed_series_reload_and_retention_survives_rollback() {
+        let mut db = memory();
+        db.record("a", &sample(1, "down")).unwrap();
+        db.record("a", &sample(2, "up")).unwrap();
+        let a = db.snapshot("a", DAY + 1).unwrap();
+        db.record("b", &sample(DAY + 2, "up")).unwrap();
+        let next = db.snapshot("a", DAY + 2).unwrap();
+        assert!(Arc::ptr_eq(&a.series, &next.series));
+        assert_eq!((a.uptime24, next.uptime24), (Some(50.), Some(100.)));
+        db.record("b", &sample(91 * DAY, "up")).unwrap();
+        let rolled_back = db.summary("a", DAY + 2).unwrap();
+        assert_eq!(rolled_back["history"], json!([]));
+        assert_eq!(rolled_back["incidents"], json!([]));
+    }
+
+    #[test]
+    fn external_commits_invalidate_cached_data_and_errors_propagate() {
+        let path = std::env::temp_dir().join(super::super::token().unwrap());
+        let mut db = History::open(&path).unwrap();
+        db.refresh().unwrap();
+        db.summary("a", 1).unwrap();
+        let mut other = History::open(&path).unwrap();
+        other.record("a", &sample(1, "up")).unwrap();
+        db.refresh().unwrap();
+        assert_eq!(
+            db.summary("a", 1).unwrap()["history"][0],
+            json!(sample(1, "up"))
+        );
+        other.db.execute_batch("DROP TABLE incidents").unwrap();
+        db.refresh().unwrap();
+        assert!(db.summary("a", 1).is_err());
+        drop(other);
+        drop(db);
+        std::fs::remove_file(path).unwrap();
+    }
+
+    #[test]
+    fn over_budget_series_still_respond_without_retention() {
+        let mut db = memory();
+        let mut large = sample(1, "up");
+        large.message = "x".repeat(512 * 1024);
+        db.record("a", &large).unwrap();
+        assert_eq!(db.summary("a", 1).unwrap()["history"][0], json!(large));
+        assert!(db.cache.rows.is_empty());
     }
 }
