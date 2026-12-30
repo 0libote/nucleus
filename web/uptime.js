@@ -453,7 +453,7 @@ async function refresh() {
     if (response.status === 304 && data) {
       $("#error").textContent = "";
       if ($("#view").dataset.id !== selected()) render("unchanged");
-      return;
+      return true;
     }
     await checkResponse(response);
     const next = await response.json();
@@ -489,6 +489,7 @@ async function refresh() {
     if (tags.selectedIndex < 0) tags.selectedIndex = 0;
     render("snapshot");
     if (initial) revealSelection();
+    return true;
   } catch (error) {
     if (load === loading) {
       $("#error").textContent = "Could not update monitors. " + error.message;
@@ -807,10 +808,18 @@ window.onhashchange = () => {
   revealSelection();
   scrollTo(0, 0);
 };
-document.onvisibilitychange = () => {
-  if (!document.hidden) refresh();
-};
-setInterval(() => {
+const pollInterval = 10000;
+let timer = setTimeout(poll, pollInterval);
+function poll() {
+  timer = setTimeout(poll, pollInterval);
   if (!document.hidden && !loading && !dialog.open) refresh();
-}, 10000);
+}
+document.onvisibilitychange = async () => {
+  if (document.hidden) return;
+  const due = performance.now() + pollInterval;
+  if (await refresh()) {
+    clearTimeout(timer);
+    timer = setTimeout(poll, due - performance.now());
+  }
+};
 refresh();
