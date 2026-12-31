@@ -1,10 +1,7 @@
 window.applyAppearance = () => {
-  let theme;
+  let theme, background;
   try {
-    document.documentElement.toggleAttribute(
-      "data-plain",
-      localStorage.nucleusBackground === "plain",
-    );
+    background = localStorage.getItem("nucleusBackground");
     theme = localStorage.getItem("nucleusTheme");
   } catch {
     // Storage can be denied in a private or embedded context.
@@ -15,6 +12,15 @@ window.applyAppearance = () => {
       : "light";
   }
   document.documentElement.dataset.theme = theme;
+  document.documentElement.dataset.background = [
+    "aurora",
+    "sunset",
+    "orbit",
+    "dots",
+    "plain",
+  ].includes(background)
+    ? background
+    : "wallpaper";
 };
 window.applyAppearance();
 window.addEventListener("storage", window.applyAppearance);
@@ -23,7 +29,7 @@ matchMedia("(prefers-color-scheme: dark)").addEventListener(
   "change",
   window.applyAppearance,
 );
-if (!document.documentElement.hasAttribute("data-plain")) {
+if (document.documentElement.dataset.background === "wallpaper") {
   const theme = document.documentElement.dataset.theme;
   const wallpaper = document.createElement("link");
   wallpaper.rel = "preload";

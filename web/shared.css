@@ -193,6 +193,60 @@ main {
     width: 24px;
   }
 }
-:root[data-plain] body::before {
+:root[data-background="aurora"] body::before {
+  background:
+    radial-gradient(
+      ellipse at 0 80%,
+      light-dark(#93e8d6, #075054),
+      transparent 60%
+    ),
+    radial-gradient(
+      ellipse at 100% 15%,
+      light-dark(#c6baff, #432970),
+      transparent 65%
+    ),
+    linear-gradient(
+      150deg,
+      light-dark(#e1faff, #092337),
+      light-dark(#accaff, #13245a)
+    );
+}
+:root[data-background="sunset"] body::before {
+  background:
+    radial-gradient(
+      ellipse at 72% 105%,
+      light-dark(#ffecae, #93422c),
+      transparent 50%
+    ),
+    linear-gradient(
+      175deg,
+      light-dark(#d5d6ff, #181836),
+      light-dark(#ffdbdf, #422445) 65%,
+      light-dark(#ffb69e, #6d2d42)
+    );
+}
+:root[data-background="orbit"] body::before {
+  background:
+    repeating-radial-gradient(
+      circle at 85% 120%,
+      transparent 0 63px,
+      light-dark(#2459a024, #9bcaff24) 64px,
+      transparent 65px
+    ),
+    radial-gradient(
+      circle at 85% 120%,
+      light-dark(#98c5ff, #204e88),
+      transparent 75%
+    );
+}
+:root[data-background="dots"] body::before {
+  background: radial-gradient(
+      circle,
+      light-dark(#264d8140, #afd7ff45) 1px,
+      transparent 1.3px
+    )
+    center / 20px 20px;
+}
+:root[data-background="plain"] body::before {
   background: none;
 }
