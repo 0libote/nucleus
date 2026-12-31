@@ -13,6 +13,8 @@ function button(text, action, cls) {
   return node;
 }
 const paths = {
+  settings:
+    "M3 6h4m4 0h10M3 18h10m4 0h4M11 6a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 18a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
   earlier: "M12 20V4m-7 7 7-7 7 7",
   later: "M12 4v16m-7-7 7 7 7-7",
   plus: "M5 12h14M12 5v14",
@@ -247,30 +249,32 @@ function clearNotice() {
   toast.textContent = "";
 }
 const uptime = $(".uptime-link");
-let compact = localStorage.nucleusLayout === "list";
-const dark = matchMedia("(prefers-color-scheme: dark)");
-function storedTheme() {
-  const value = localStorage.nucleusTheme;
-  return value === "light" || value === "dark" ? value : null;
+const themeIcon = () =>
+  document.documentElement.dataset.theme === "dark" ? "sun" : "moon";
+const appearance = tool("Switch appearance", themeIcon(), () => {
+  localStorage.nucleusTheme =
+    document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  window.applyAppearance();
+  syncThemeIcon();
+});
+function syncThemeIcon() {
+  appearance.replaceChildren(icon(themeIcon()));
 }
-function theme() {
-  document.documentElement.dataset.theme =
-    storedTheme() ?? (dark.matches ? "dark" : "light");
+function syncPreferences() {
+  syncThemeIcon();
+  if (state.board && !state.editing) renderGroups();
 }
-function applyTheme(value) {
-  if (value) localStorage.nucleusTheme = value;
-  else localStorage.removeItem("nucleusTheme");
-  theme();
-  render();
-}
-theme();
-function syncTheme() {
-  theme();
-  if (state.board) render();
-}
-dark.onchange = syncTheme;
-window.addEventListener("storage", (e) => {
-  if (e.key === "nucleusTheme") syncTheme();
+matchMedia("(prefers-color-scheme: dark)").addEventListener(
+  "change",
+  syncThemeIcon,
+);
+window.addEventListener("pageshow", (event) => {
+  if (event.persisted) syncPreferences();
+});
+window.addEventListener("storage", (event) => {
+  if (event.key === "nucleusTheme") syncThemeIcon();
+  else if (!event.key || ["nucleusLayout", "nucleusLinks"].includes(event.key))
+    syncPreferences();
 });
 function tool(label, key, action) {
   const b = button("", action, "tool");
@@ -350,7 +354,12 @@ function details(link, group) {
       [
         "Open service",
         "arrow",
-        () => window.open(link.url, "_blank", "noopener,noreferrer"),
+        () =>
+          window.open(
+            link.url,
+            localStorage.nucleusLinks === "new" ? "_blank" : "_self",
+            "noopener,noreferrer",
+          ),
       ],
       [
         "Copy address",
@@ -374,38 +383,13 @@ function details(link, group) {
   );
 }
 function actionsMenu() {
-  const themePreference = storedTheme();
   present("Dashboard", [
     ["Build with AI", "spark", agent],
     ["Import", "folder", importBoard],
     ["Export", "download", exportBoard],
-    [
-      compact ? "Grid view" : "List view",
-      compact ? "grid" : "lines",
-      () => {
-        compact = !compact;
-        localStorage.nucleusLayout = compact ? "list" : "grid";
-        renderGroups();
-      },
-    ],
-    [
-      "Light appearance",
-      "sun",
-      () => applyTheme("light"),
-      themePreference === "light",
-    ],
-    [
-      "Dark appearance",
-      "moon",
-      () => applyTheme("dark"),
-      themePreference === "dark",
-    ],
-    [
-      "System appearance",
-      "monitor",
-      () => applyTheme(null),
-      themePreference === null,
-    ],
+    ...(state.editing
+      ? []
+      : [["Settings", "settings", () => location.assign("/settings")]]),
     ...(window.nucleusSignOut
       ? [["Sign out", "arrow", window.nucleusSignOut]]
       : []),
@@ -488,7 +472,8 @@ function renderGroups() {
   root.replaceChildren();
   root.classList.add("launcher");
   root.classList.toggle("editing", editing);
-  root.classList.toggle("compact", compact);
+  const newTab = localStorage.nucleusLinks === "new";
+  root.classList.toggle("compact", localStorage.nucleusLayout === "list");
   board.groups.forEach((group, i) => {
     const section = el("section");
     const title = el("h2");
@@ -517,6 +502,7 @@ function renderGroups() {
       if (!editing) {
         item.setAttribute("href", link.url);
         item.rel = "noreferrer";
+        if (newTab) item.target = "_blank";
       }
       const label = el("span", link.name);
       const sub = editing ? "" : summary(link);
@@ -570,16 +556,16 @@ function render() {
   nav.replaceChildren(
     tool("Dashboard options", "more", actionsMenu),
     tool("Build with AI", "spark", agent),
-    tool(
-      "Switch appearance",
-      document.documentElement.dataset.theme === "dark" ? "sun" : "moon",
-      () => {
-        applyTheme(
-          document.documentElement.dataset.theme === "dark" ? "light" : "dark",
-        );
-      },
-    ),
+    appearance,
   );
+  if (!editing) {
+    const settings = el("a", null, "tool");
+    settings.href = "/settings";
+    settings.title = "Settings";
+    settings.setAttribute("aria-label", "Settings");
+    settings.append(icon("settings"));
+    nav.append(settings);
+  }
   const tools = $("#tools");
   tools.replaceChildren();
   if (editing) editor.renderTools(heading, tools);

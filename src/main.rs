@@ -222,6 +222,7 @@ async fn guard(headers: HeaderMap, req: axum::extract::Request, next: Next) -> R
     let asset = matches!(
         req.uri().path(),
         "/style.css"
+            | "/settings.js"
             | "/app.js"
             | "/editor.js"
             | "/live.js"
@@ -306,7 +307,27 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     };
     #[cfg(not(feature = "uptime"))]
     let index = axum::body::Bytes::from(index_html);
+    let settings = axum::body::Bytes::from(versioned_page(
+        include_str!("../web/settings.html"),
+        &[
+            ("/settings.js", include_str!("../web/settings.js")),
+            ("/style.css", include_str!("../web/style.css")),
+        ],
+    ));
     let app = Router::new()
+        .route(
+            "/settings",
+            get(move || std::future::ready(Html(settings.clone()))),
+        )
+        .route(
+            "/settings.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../web/settings.js"),
+                )
+            }),
+        )
         .route(
             "/Day.webp",
             get(async || {

@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Settings · Nucleus</title>
+  <script src="/theme.js"></script>
+  <link rel="stylesheet" href="/style.css" />
+  <link rel="stylesheet" href="/shared.css" />
+  <script type="module" src="/settings.js"></script>
+  <header class="bar">
+    <!-- brand -->
+    <a class="back" href="/">← Dashboard</a>
+  </header>
+  <main id="settings">
+    <div class="heading"><h1>Settings</h1></div>
+    <p>Changes save automatically in this browser.</p>
+    <form>
+      <h2>Appearance</h2>
+      <div class="preferences">
+        <label>
+          <span
+            >Theme<small
+              >System follows your device’s light or dark mode.</small
+            ></span
+          >
+          <select name="nucleusTheme">
+            <option value="system">System</option>
+            <option value="light">Light</option>
+            <option value="dark">Dark</option>
+          </select>
+        </label>
+        <label>
+          <span
+            >Background<small>Applies to the dashboard and Uptime.</small></span
+          >
+          <select name="nucleusBackground">
+            <option value="wallpaper">Wallpaper</option>
+            <option value="plain">Solid color</option>
+          </select>
+        </label>
+      </div>
+      <h2>Dashboard</h2>
+      <div class="preferences">
+        <label>
+          <span
+            >Service layout<small
+              >Use a compact list to fit more links on screen.</small
+            ></span
+          >
+          <select name="nucleusLayout">
+            <option value="grid">Grid</option>
+            <option value="list">List</option>
+          </select>
+        </label>
+        <label>
+          <span
+            >Open service links in<small
+              >Also applies when you press Enter in search.</small
+            ></span
+          >
+          <select name="nucleusLinks">
+            <option value="same">Current tab</option>
+            <option value="new">New tab</option>
+          </select>
+        </label>
+      </div>
+      <footer>
+        <p role="status"></p>
+        <button type="button">Restore defaults</button>
+      </footer>
+    </form>
+  </main>
+</html>

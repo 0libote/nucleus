@@ -869,22 +869,24 @@ function editor(m, clone = false) {
   dialog.scrollTop = 0;
   name.focus();
 }
-function theme(dark) {
-  document.documentElement.dataset.theme = dark ? "dark" : "light";
-
-  $("#theme").title = dark ? "Light mode" : "Dark mode";
+function syncThemeTitle() {
+  $("#theme").title =
+    document.documentElement.dataset.theme === "dark"
+      ? "Light mode"
+      : "Dark mode";
 }
-const scheme = matchMedia("(prefers-color-scheme: dark)");
-function syncTheme() {
-  const preference = localStorage.nucleusTheme;
-  theme(preference === "dark" || (preference !== "light" && scheme.matches));
-}
-syncTheme();
-scheme.addEventListener("change", syncTheme);
-window.addEventListener("storage", syncTheme);
+syncThemeTitle();
+matchMedia("(prefers-color-scheme: dark)").addEventListener(
+  "change",
+  syncThemeTitle,
+);
+window.addEventListener("storage", syncThemeTitle);
+window.addEventListener("pageshow", syncThemeTitle);
 $("#theme").onclick = () => {
-  theme(document.documentElement.dataset.theme !== "dark");
-  localStorage.nucleusTheme = document.documentElement.dataset.theme;
+  localStorage.nucleusTheme =
+    document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  window.applyAppearance();
+  syncThemeTitle();
 };
 $("#add").onclick = () => editor();
 $("#cancel").onclick = () => dialog.close();
