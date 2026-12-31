@@ -15,6 +15,8 @@ export function createEditor({
   const sheet = $("#sheet");
   const history = [];
   let comparison;
+  let saving = false;
+  let saveButton;
   $("#cancel").onclick = () => modal.close();
   function iconPicker(box, value, automatic) {
     const picker = el("details", null, "icon-picker");
@@ -538,6 +540,9 @@ export function createEditor({
     );
   }
   async function save() {
+    if (saving) return;
+    saving = true;
+    if (saveButton) saveButton.disabled = true;
     try {
       const draft = structuredClone(state.board);
       await api("/board", "PUT", { base: state.base, draft });
@@ -547,9 +552,13 @@ export function createEditor({
         comparison = undefined;
         history.length = 0;
       }
+      saving = false;
       render();
     } catch (e) {
       $("#error").textContent = e.message;
+    } finally {
+      saving = false;
+      if (saveButton) saveButton.disabled = false;
     }
   }
   async function review() {
@@ -606,7 +615,11 @@ export function createEditor({
         dirty ? "" : "primary",
       ),
     );
-    if (dirty || !base) tools.append(button("Save dashboard", save, "primary"));
+    if (dirty || !base) {
+      saveButton = button("Save dashboard", save, "primary");
+      saveButton.disabled = saving;
+      tools.append(saveButton);
+    } else saveButton = undefined;
 
     renderReview();
   }
