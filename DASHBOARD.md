@@ -24,4 +24,4 @@ Work from the user's service list and priorities. If you can reach their local N
 }
 ```
 
-Use 1–12 groups with up to 24 links each. Choose server, play, code, home, globe or folder for each icon. Use nonblank labels of at most 120 UTF-8 bytes and absolute HTTP(S) URLs up to 2048 bytes without credentials or whitespace. The compact board must fit in 64 KiB. No extra fields, markup, styles, scripts or coordinates.
+Use 1–12 groups with up to 24 links each. Each group requires an `icon`. Omit `icon` on links for automatic selection by name and group, or set it to override the default. Both use these names — server, layers, boxes, network, wifi, globe, shield, lock, key, pulse, chart, database, drive, cloud, folder, download, home, light, bolt, camera, play, film, music, book, search, printer, monitor, terminal, code, mail, chat, calendar. Use nonblank labels of at most 120 UTF-8 bytes and absolute HTTP(S) URLs up to 2048 bytes without credentials or whitespace. The compact board must fit in 64 KiB. No extra fields, markup, styles, scripts or coordinates.

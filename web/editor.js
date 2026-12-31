@@ -4,6 +4,9 @@ export function createEditor({
   el,
   button,
   tool,
+  icon,
+  pack,
+  automaticIcon,
   present,
   api,
   render,
@@ -13,12 +16,117 @@ export function createEditor({
   const history = [];
   let comparison;
   $("#cancel").onclick = () => modal.close();
+  function iconPicker(box, value, automatic) {
+    const picker = el("details", null, "icon-picker");
+    const summary = el("summary");
+    const selected = el("input");
+    selected.type = "hidden";
+    selected.name = "Icon";
+    selected.value = value;
+    const search = el("input");
+    search.type = "search";
+    search.placeholder = "Search icons or services";
+    search.setAttribute("aria-label", search.placeholder);
+    const results = el("div", null, "icon-results");
+    const title = (key) => key[0].toUpperCase() + key.slice(1);
+    function preview(key, tone) {
+      const tile = el("span", null, "icon-tile " + tone);
+      tile.append(icon(key));
+      return tile;
+    }
+    function update() {
+      const key = selected.value;
+      const auto = automatic?.();
+      const tile = key
+        ? preview(key, pack[key][0])
+        : preview(auto.key, auto.tone);
+      summary.replaceChildren(
+        tile,
+        el("span", key ? title(key) : "Automatic · " + title(auto.key)),
+        el("strong", picker.open ? "Close" : "Change"),
+      );
+    }
+    function filter() {
+      const query = search.value.trim().toLowerCase().split(/\s+/);
+      results.replaceChildren();
+      function choice(key, label, tile) {
+        const option = button("", () => {
+          selected.value = key;
+          picker.open = false;
+          update();
+          summary.focus();
+        });
+        option.append(tile, label);
+        option.setAttribute("aria-pressed", String(key === selected.value));
+        results.append(option);
+      }
+      if (automatic && !search.value.trim()) {
+        const auto = automatic();
+        choice("", "Automatic", preview(auto.key, auto.tone));
+      }
+      for (const [key, [tone, aliases]] of Object.entries(pack))
+        if (query.every((word) => (key + " " + aliases).includes(word)))
+          choice(key, title(key), preview(key, tone));
+      if (!results.childElementCount)
+        results.append(el("p", "No matching icons."));
+      results.scrollTop = 0;
+    }
+    search.oninput = filter;
+    search.onkeydown = (event) => {
+      if (event.key === "Enter") {
+        event.preventDefault();
+        results.querySelector("button")?.click();
+      }
+    };
+    picker.onkeydown = (event) => {
+      if (event.key === "Escape" && picker.open && !search.value) {
+        event.preventDefault();
+        picker.open = false;
+        summary.focus();
+      }
+    };
+    picker.ontoggle = () => {
+      update();
+      if (picker.open) {
+        search.value = "";
+        filter();
+        search.focus({ preventScroll: true });
+        picker.scrollIntoView({ block: "nearest" });
+      }
+    };
+    if (automatic) {
+      for (const input of box.querySelectorAll('[name="Name"], [name="Group"]'))
+        input.addEventListener("input", () => {
+          update();
+          if (picker.open) filter();
+        });
+    }
+    picker.append(summary, selected, search, results);
+    box.append(el("div", "Icon", "icon-label"), picker);
+    update();
+  }
   function form(title, fields, submit, action, hint) {
     $("#heading").textContent = title;
     const box = $("#fields");
     box.replaceChildren();
     if (hint) box.append(el("p", hint));
     for (const [name, value, type = "text"] of fields) {
+      if (name === "Icon") {
+        iconPicker(
+          box,
+          value,
+          type === "auto"
+            ? () =>
+                automaticIcon(
+                  { name: box.querySelector('[name="Name"]').value },
+                  state.board.groups[
+                    box.querySelector('[name="Group"]').selectedIndex
+                  ],
+                )
+            : null,
+        );
+        continue;
+      }
       const label = el("label", name);
       const input = el(
         Array.isArray(type)
@@ -71,11 +179,7 @@ export function createEditor({
       group ? "Edit group" : "New group",
       [
         ["Name", group?.name ?? ""],
-        [
-          "Icon",
-          group?.icon ?? "server",
-          ["server", "play", "code", "home", "globe", "folder"],
-        ],
+        ["Icon", group?.icon ?? "server"],
       ],
       "Apply",
       ({ Name, Icon }) =>
@@ -100,9 +204,10 @@ export function createEditor({
             value: String(i + 1),
           })),
         ],
+        ["Icon", link?.icon ?? "", "auto"],
       ],
       "Apply",
-      ({ Name, URL, Group }) => {
+      ({ Name, URL, Group, Icon }) => {
         const parsed = new window.URL(URL);
         if (!/^https?:\/\//i.test(URL) || parsed.username || parsed.password)
           throw Error("Use HTTP or HTTPS without credentials.");
@@ -111,7 +216,9 @@ export function createEditor({
           throw Error("Choose a group with fewer than 24 links.");
         change(() => {
           const data = { name: Name.trim(), url: URL };
-          if (link && target === group) Object.assign(link, data);
+          if (Icon) data.icon = Icon;
+          if (link && target === group)
+            group.links[group.links.indexOf(link)] = data;
           else {
             if (link) group.links.splice(group.links.indexOf(link), 1);
             target.links.push(data);
@@ -345,6 +452,12 @@ export function createEditor({
         add("Moved link", describe(old), describe(next));
       else if (old.name !== next.name)
         add("Renamed link", describe(old), describe(next));
+      if (next && old.icon !== next.icon)
+        add(
+          next.name + " icon",
+          old.icon ?? "Automatic",
+          next.icon ?? "Automatic",
+        );
     }
     for (const link of remaining) add("Added link", null, describe(link));
 

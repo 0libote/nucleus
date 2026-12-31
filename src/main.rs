@@ -46,6 +46,32 @@ enum Icon {
     Home,
     Globe,
     Folder,
+    Layers,
+    Boxes,
+    Network,
+    Wifi,
+    Shield,
+    Lock,
+    Key,
+    Pulse,
+    Chart,
+    Database,
+    Drive,
+    Cloud,
+    Download,
+    Light,
+    Bolt,
+    Camera,
+    Film,
+    Music,
+    Book,
+    Search,
+    Printer,
+    Monitor,
+    Terminal,
+    Mail,
+    Chat,
+    Calendar,
 }
 
 #[derive(Deserialize, Serialize, PartialEq, Debug)]
@@ -53,6 +79,8 @@ enum Icon {
 struct Link {
     name: String,
     url: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    icon: Option<Icon>,
 }
 
 fn label(value: &str) -> bool {
@@ -394,11 +422,19 @@ mod tests {
     #[test]
     fn editable_round_trip() {
         let mut b = parse(EXAMPLE).unwrap();
+        assert!(
+            !serde_json::to_value(&b).unwrap()["groups"][0]["links"][0]
+                .as_object()
+                .unwrap()
+                .contains_key("icon")
+        );
+        b.groups[0].links[0].icon = Some(Icon::Network);
         b.groups[0].links.reverse();
         assert_eq!(parse(&serde_json::to_string(&b).unwrap()).unwrap(), b);
     }
     #[test]
     fn rejects_unsafe_and_unknown_input() {
+        assert!(parse(&EXAMPLE.replacen("\"url\"", "\"icon\":\"unknown\",\"url\"", 1)).is_err());
         for url in [
             "javascript:alert(1)",
             "data:text/html,a",

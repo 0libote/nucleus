@@ -43,6 +43,25 @@ const paths = {
   search: "M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0zm-2 5 6 6",
   printer: "M6 8V3h12v5M6 17H2V8h20v9h-4M6 14h12v7H6z",
   book: "M12 6Q7 3 2 4v15q5-1 10 2 5-3 10-2V4q-5-1-10 2v15",
+  lock: "M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3M12 15v2",
+  key: "M14 12a6 6 0 1 0-2-2L3 19v2h4v-3h3v-2zM17 7h.2",
+  wifi: "M2 8q10-9 20 0M5 12q7-6 14 0M8 16q4-4 8 0M12 20h.1",
+  network: "M9 3h6v6H9zM3 16h6v5H3zM15 16h6v5h-6zM12 9v4M6 16v-3h12v3",
+  database:
+    "M3 6a9 3.5 0 1 0 18 0 9 3.5 0 1 0-18 0v12a9 3.5 0 0 0 18 0V6M3 12a9 3.5 0 0 0 18 0",
+  drive: "M2 14l4-10h12l4 10v6H2zM2 14h20M6 17h.2M10 17h.2",
+  terminal: "M3 4h18v16H3zM7 9l3 3-3 3M13 15h4",
+  monitor: "M2 4h20v13H2zM12 17v4M8 21h8",
+  chart: "M3 3v18h18M8 16v-5M13 16V5M18 16V9",
+  camera: "M2 7h5l2-3h6l2 3h5v13H2zM16 13a4 4 0 1 1-8 0 4 4 0 1 1 8 0",
+  music:
+    "M9 17V5l11-2v12M9 17a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0M20 15a3.5 3 0 1 1-7 0 3.5 3 0 1 1 7 0",
+  film: "M2 4h20v16H2zM6 4v16M18 4v16M2 9h4m12 0h4M2 15h4m12 0h4",
+  mail: "M2 5h20v14H2zM2 6l10 8L22 6",
+  chat: "M3 4h18v14H9l-6 4zM7 9h10M7 13h6",
+  calendar: "M3 5h18v16H3zM7 3v4M17 3v4M3 10h18M8 15h2",
+  light: "M9 17c0-4-4-4-4-8a7 7 0 1 1 14 0c0 4-4 4-4 8zM10 21h4",
+  bolt: "M14 2L4 14h7l-1 8 10-13h-7z",
   pencil: "M5 15L17 3l4 4L9 19l-5 1z",
 };
 function icon(key) {
@@ -65,6 +84,40 @@ function icon(key) {
   svg.append(path);
   return svg;
 }
+const pack = {
+  server: ["slate", "host rack nas"],
+  layers: ["amber", "proxmox virtual machine vm stack"],
+  boxes: ["blue", "docker containers dockhand"],
+  network: ["blue", "router lan dns switch"],
+  wifi: ["mint", "wireless internet access point"],
+  globe: ["blue", "web internet browser"],
+  shield: ["mint", "adguard home security firewall dns pi-hole"],
+  lock: ["violet", "passwords vault bitwarden security"],
+  key: ["amber", "login auth ssh"],
+  pulse: ["mint", "uptime kuma health monitoring"],
+  chart: ["rose", "stats metrics grafana analytics"],
+  database: ["violet", "sql storage"],
+  drive: ["slate", "disk nas backup storage"],
+  cloud: ["blue", "nextcloud sync backup"],
+  folder: ["amber", "files printroom"],
+  download: ["blue", "torrent qbittorrent"],
+  home: ["blue", "assistant automation"],
+  light: ["amber", "bulb lighting hue"],
+  bolt: ["amber", "energy power electricity"],
+  camera: ["rose", "photos immich surveillance"],
+  play: ["violet", "jellyfin plex media video"],
+  film: ["rose", "movies tv radarr sonarr"],
+  music: ["violet", "audio songs spotify"],
+  book: ["violet", "library obsidian wiki reading"],
+  search: ["amber", "prowlarr index"],
+  printer: ["rose", "print epson"],
+  monitor: ["slate", "computer desktop screen"],
+  terminal: ["slate", "shell console command"],
+  code: ["violet", "github git development"],
+  mail: ["blue", "email inbox"],
+  chat: ["mint", "messages matrix"],
+  calendar: ["rose", "events schedule"],
+};
 const symbols = [
   [/proxmox/i, "layers", "amber"],
   [/docker|dockhand/i, "boxes", "blue"],
@@ -81,13 +134,19 @@ const symbols = [
   [/code|github/i, "code", "violet"],
   [/obsidian|library/i, "book", "violet"],
 ];
-function badge(link, group, parent) {
+function automaticIcon(link, group) {
   const [, key, tone] = symbols.find(([pattern]) =>
     pattern.test(link.name),
   ) ?? [null, group.icon, "slate"];
+  return { key, tone };
+}
+function badge(link, group, parent) {
+  const { key, tone } = link.icon
+    ? { key: link.icon, tone: pack[link.icon][0] }
+    : automaticIcon(link, group);
   parent.classList.add(tone);
   const mark = el("span", null, "badge");
-  mark.classList.add(key);
+  if (!link.icon) mark.classList.add(key);
   mark.append(icon(key));
   return mark;
 }
@@ -113,6 +172,9 @@ async function edit(action) {
         el,
         button,
         tool,
+        icon,
+        pack,
+        automaticIcon,
         present,
         api,
         render,
@@ -484,8 +546,7 @@ function render() {
   const heading = $("h1");
   heading.textContent = activity && !editing ? "Activity" : board.title;
   renderDock();
-  if (!editing)
-    $("#mode").textContent = base ? "" : "Example · Sample links";
+  if (!editing) $("#mode").textContent = base ? "" : "Example · Sample links";
   if (editing) {
     finder.hidden = true;
     search.value = "";
