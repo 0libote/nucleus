@@ -1,0 +1,3 @@
+# Keep the GitHub language chart focused on the Rust server and web frontend.
+# Benchmarks and deployment test/helper scripts are development tooling.
+*.py linguist-detectable=false
