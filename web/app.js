@@ -247,7 +247,6 @@ function clearNotice() {
   toast.textContent = "";
 }
 const uptime = $(".uptime-link");
-let activity = false;
 let compact = localStorage.nucleusLayout === "list";
 const dark = matchMedia("(prefers-color-scheme: dark)");
 function storedTheme() {
@@ -412,33 +411,19 @@ function actionsMenu() {
       : []),
   ]);
 }
-function setView(live) {
-  activity = live;
-  search.value = "";
-  finder.hidden = true;
-  window.scrollTo(0, 0);
-  render();
-}
-function tab(text, key, active, fn) {
-  const b = button(text, fn);
-  b.prepend(icon(key));
-  b.setAttribute("aria-pressed", active);
-  return b;
-}
 function renderDock() {
   const { editing } = state;
   dock.hidden = editing;
   if (editing) return;
-  const tabs = el("div", null, "tabs");
-  tabs.append(
-    tab("Services", "grid", !activity, () => setView(false)),
-    tab("Activity", "pulse", activity, () => setView(true)),
-  );
+  const items = [];
   if (uptime) {
+    const tabs = el("div", null, "tabs");
     uptime.replaceChildren(icon("server"), "Uptime");
     tabs.append(uptime);
+    items.push(tabs);
   }
-  dock.replaceChildren(tabs, tool("Search", "search", openSearch));
+  items.push(tool("Search", "search", openSearch));
+  dock.replaceChildren(...items);
 }
 
 let readings = {};
@@ -458,23 +443,6 @@ function summary(link) {
 function updateReadings(data) {
   readings = data;
   if (!state.board || state.editing) return;
-  if (activity) {
-    const focused = document.activeElement
-      .closest(".row")
-      ?.querySelector("a")
-      ?.getAttribute("href");
-    const isTool = document.activeElement.matches("button");
-    renderGroups();
-    if (focused) {
-      const item = [...document.querySelectorAll(".row a")].find(
-        (a) => a.getAttribute("href") === focused,
-      );
-      (isTool ? item?.nextElementSibling : item)?.focus({
-        preventScroll: true,
-      });
-    }
-    return;
-  }
   for (const node of document.querySelectorAll(".item[href]")) {
     const label = node.querySelector("span:not(.badge)");
     if (!label) continue;
@@ -508,10 +476,7 @@ function filterGroups() {
   const empty = root.querySelector(".empty");
   if (visible) empty?.remove();
   else {
-    const message =
-      activity && !q
-        ? "No live readings yet. Configure a service integration to see its activity."
-        : "No matching services.";
+    const message = "No matching services.";
     if (!empty) root.append(el("p", message, "empty"));
     else if (empty.textContent !== message) empty.textContent = message;
   }
@@ -523,8 +488,7 @@ function renderGroups() {
   root.replaceChildren();
   root.classList.add("launcher");
   root.classList.toggle("editing", editing);
-  root.classList.toggle("compact", compact && !activity);
-  root.classList.toggle("activity", activity && !editing);
+  root.classList.toggle("compact", compact);
   board.groups.forEach((group, i) => {
     const section = el("section");
     const title = el("h2");
@@ -542,7 +506,6 @@ function renderGroups() {
     } else title.append(icon(group.icon), el("span", group.name));
     const list = el("div", null, "list");
     group.links.forEach((link, j) => {
-      if (activity && !editing && !readings[link.url]) return;
       const row = el("div", null, "row");
       if (!editing)
         row.dataset.search = [link.name, link.url, group.name]
@@ -560,7 +523,6 @@ function renderGroups() {
       if (sub) label.append(el("em", sub));
       item.append(badge(link, group, row), label);
       if (editing) item.setAttribute("aria-label", "Edit link " + link.name);
-      else if (activity) item.append(live.metrics(readings[link.url]));
       row.append(item);
       if (!editing)
         row.append(
@@ -575,7 +537,6 @@ function renderGroups() {
       list.append(row);
     });
     if (list.childElementCount) section.append(list);
-    else if (activity) return;
     if (!editing) title.append(el("span", list.childElementCount, "count"));
     if (!list.childElementCount)
       section.append(button("+ Add link", () => editLink(group)));
@@ -598,13 +559,12 @@ function render() {
   $("#error").textContent = "";
   const { board, base, editing } = state;
   const heading = $("h1");
-  heading.textContent = activity && !editing ? "Activity" : board.title;
+  heading.textContent = board.title;
   renderDock();
   if (!editing) $("#mode").textContent = base ? "" : "Example · Sample links";
   if (editing) {
     finder.hidden = true;
     search.value = "";
-    activity = false;
   }
   const nav = $("nav");
   nav.replaceChildren(
