@@ -211,10 +211,8 @@ function present(title, actions, link, group) {
   sheet.replaceChildren(close);
   if (link) sheet.append(badge(link, group, sheet));
   sheet.append(h);
-  if (link) {
-    sheet.append(el("p", link.url, "address"));
-    if (readings[link.url]) sheet.append(live.metrics(readings[link.url]));
-  }
+  if (link && readings[link.url])
+    sheet.append(live.metrics(readings[link.url]));
   const list = el("div", null, "choices");
   for (const [name, key, action] of actions) {
     const b = button(name, () => {
@@ -260,7 +258,7 @@ function details(link, group) {
           try {
             await navigator.clipboard.writeText(link.url);
           } catch {
-            $("#error").textContent = "Could not copy. " + link.url;
+            $("#error").textContent = "Could not copy address.";
           }
         },
       ],
@@ -330,7 +328,7 @@ function renderDock() {
 let readings = {};
 function summary(link) {
   const reading = readings[link.url];
-  if (!reading) return new URL(link.url).host;
+  if (!reading) return "";
   if (reading.status !== "ok")
     return reading.status === "loading" ? "Checking…" : "Data unavailable";
   return reading.summary
@@ -362,9 +360,16 @@ function updateReadings(data) {
     return;
   }
   for (const node of document.querySelectorAll(".item[href]")) {
-    const link = { url: node.getAttribute("href") };
-    const sub = node.querySelector("em");
-    if (sub.textContent !== summary(link)) sub.textContent = summary(link);
+    const label = node.querySelector("span:not(.badge)");
+    if (!label) continue;
+    const text = summary({ url: node.getAttribute("href") });
+    let sub = label.querySelector("em");
+    if (!text) {
+      sub?.remove();
+      continue;
+    }
+    if (!sub) label.append((sub = el("em")));
+    if (sub.textContent !== text) sub.textContent = text;
   }
 }
 function filterGroups() {
@@ -435,13 +440,11 @@ function renderGroups() {
         item.rel = "noreferrer";
       }
       const label = el("span", link.name);
-      label.append(el("em", editing ? new URL(link.url).host : summary(link)));
+      const sub = editing ? "" : summary(link);
+      if (sub) label.append(el("em", sub));
       item.append(badge(link, group, row), label);
       if (editing) item.setAttribute("aria-label", "Edit link " + link.name);
-      else if (activity) {
-        label.querySelector("em").textContent = new URL(link.url).host;
-        item.append(live.metrics(readings[link.url]));
-      }
+      else if (activity) item.append(live.metrics(readings[link.url]));
       row.append(item);
       if (!editing)
         row.append(

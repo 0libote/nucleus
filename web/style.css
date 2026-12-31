@@ -811,11 +811,6 @@ dialog::backdrop {
   font-size: 23px;
   margin-bottom: 4px;
 }
-.address {
-  font-size: 13px;
-  color: var(--muted);
-  margin-bottom: 14px;
-}
 .choices {
   display: grid;
   gap: 1px;
