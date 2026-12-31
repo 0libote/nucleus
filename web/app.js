@@ -475,10 +475,6 @@ function exportBoard() {
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1000);
 }
-function countLabel(count, noun) {
-  return count + " " + noun + (count === 1 ? "" : "s");
-}
-
 function render() {
   $("#error").textContent = "";
   const { board, base, editing } = state;
@@ -486,15 +482,7 @@ function render() {
   heading.textContent = activity && !editing ? "Activity" : board.title;
   renderDock();
   if (!editing)
-    $("#mode").textContent = base
-      ? [
-          countLabel(
-            board.groups.reduce((total, g) => total + g.links.length, 0),
-            "service",
-          ),
-          countLabel(board.groups.length, "group"),
-        ].join(" · ")
-      : "Example · Sample links";
+    $("#mode").textContent = base ? "" : "Example · Sample links";
   if (editing) {
     finder.hidden = true;
     search.value = "";
