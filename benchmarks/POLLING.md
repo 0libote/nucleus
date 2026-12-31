@@ -18,12 +18,12 @@ endpoints with 50 ms delay per request. The dashboard link IDs use reserved
 
 After the bind announcement, one client waits for the initial three readings.
 All 16 clients warm up once on separate persistent HTTP connections. Then
-each client issues 320 GETs of `/live`, starting together at a thread barrier
+each client issues 650 GETs of `/live`, starting together at a thread barrier
 each round. Rounds target 100 ms spacing, with the prior round completed
-before the next begins. This is a synthetic burst workload of 5,120 measured
-reads per trial, much faster than the browser's normal 30-second cadence.
+before the next begins. This is a synthetic burst workload of 10,400 measured
+reads per trial, much faster than the browser's normal 60-second cadence.
 
-Each upstream must receive exactly two GETs, one at startup and one 30 ± 1
+Each upstream must receive exactly two GETs, one at startup and one 60 ± 1
 seconds later. Every response must contain all three successful summaries.
 Each mock changes its counts at the refresh. Mixed generations are allowed
 during the transition and every client's final read must show all new values.

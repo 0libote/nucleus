@@ -268,7 +268,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let has_live = !adapters.is_empty();
     let live = engine::start(
         adapters.keys().cloned().collect(),
-        std::time::Duration::from_secs(30),
+        std::time::Duration::from_secs(60),
         move |id| {
             let adapter = adapters[&id].clone();
             async move { adapter.fetch().await }

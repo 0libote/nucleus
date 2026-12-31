@@ -34,7 +34,7 @@ New widget types should ship with an editor, validation and an export round-trip
 
 ## Live services
 
-Configure [Proxmox, Docker, Jellyfin and Uptime Kuma](ADAPTERS.md) on the server. Each configured link gets one shared poll every 30 seconds, even with no open tabs. Visible tabs read the snapshot from `GET /live`. A failed or expired reading shows as unavailable. With no integrations configured, the client checks once on page load.
+Configure [Proxmox, Docker, Jellyfin and Uptime Kuma](ADAPTERS.md) on the server. Each configured link gets one shared poll every 60 seconds, even with no open tabs. Visible tabs read the snapshot from `GET /live`. A failed or expired reading shows as unavailable. With no integrations configured, the client checks once on page load.
 
 Anyone with access to `/live` can see all configured link URLs and summaries, even if a link is absent from the board. Remove retired entries from the integration file and restart Nucleus.
 
