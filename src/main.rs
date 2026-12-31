@@ -198,7 +198,7 @@ fn fingerprint(bytes: &[u8]) -> u64 {
 }
 
 fn versioned_page(html: &str, assets: &[(&str, &str)]) -> String {
-    let mut page = html.to_owned();
+    let mut page = html.replace("<!-- brand -->", include_str!("../web/brand.html"));
     for &(path, body) in assets.iter().chain(&[
         ("/theme.js", include_str!("../web/theme.js")),
         ("/shared.css", include_str!("../web/shared.css")),
