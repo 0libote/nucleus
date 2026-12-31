@@ -83,6 +83,6 @@ async function refresh() {
   update(readings);
   if (enabled && !document.hidden) {
     const loading = Object.values(readings).some((r) => r.status === "loading");
-    timer = setTimeout(refresh, loading ? 3000 : 30000);
+    timer = setTimeout(refresh, loading ? 3000 : 60000);
   }
 }

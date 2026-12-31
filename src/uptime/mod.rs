@@ -535,6 +535,7 @@ pub fn routes() -> Result<Router, String> {
     let mut client = reqwest::Client::builder()
         .no_proxy()
         .redirect(reqwest::redirect::Policy::none())
+        .pool_max_idle_per_host(0)
         .tls_info(true);
     if let Ok(proxy) = env::var("NUCLEUS_HTTP_PROXY") {
         client = client.proxy(reqwest::Proxy::all(proxy).map_err(|_| "Invalid monitor proxy")?);

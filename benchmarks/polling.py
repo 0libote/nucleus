@@ -20,10 +20,10 @@ from statistics import median
 
 from run import ADDRESS, ROOT, TICKS, cpu_ticks
 
-INTERVAL = 30
+INTERVAL = 60
 DELAY = 0.05
 PERIOD = 0.1
-ROUNDS = 320
+ROUNDS = 650
 PATHS = {
     "/api2/json/cluster/resources": "proxmox",
     "/containers/json?all=true": "docker",
@@ -161,7 +161,7 @@ def trial(binary, count):
                 len(times) != 2 or abs(times[1] - times[0] - INTERVAL) > 1
                 for times in server.calls.values()
             ):
-                raise RuntimeError(f"Expected two calls per endpoint 30s apart: {server.calls}")
+                raise RuntimeError(f"Expected two calls per endpoint 60s apart: {server.calls}")
             result["upstream_requests"] = {PATHS[k]: len(v) for k, v in server.calls.items()}
             result["interval_seconds"] = {PATHS[k]: v[1] - v[0] for k, v in server.calls.items()}
         return result
