@@ -34,6 +34,8 @@ const kinds = {
 const api = "/api/uptime";
 let data,
   validator,
+  detailValidator,
+  detailLoad,
   busy = false,
   loading = false;
 const formatter = new Intl.DateTimeFormat(undefined, {
@@ -58,7 +60,7 @@ function strip(history, size) {
   bars.setAttribute("aria-label", history.length + " recent checks");
   for (let i = history.length - 60; i < history.length; i++) {
     const sample = history[i];
-    const bar = el("i", sample?.status);
+    const bar = el("i", size === "mini" ? sample : sample?.status);
     if (sample && size === "large")
       bar.title = [
         date(sample.time),
@@ -87,7 +89,6 @@ function remember() {
     sessionStorage.setItem(
       "nucleus.uptime",
       JSON.stringify({
-        id: selected(),
         query: $("#query").value,
         status: $("#status").value,
         tag: $("#tag").value,
@@ -102,8 +103,8 @@ function directory() {
     status = $("#status").value,
     tag = $("#tag").value;
   const entries = data.monitors.filter(
-    ({ monitor: m, current }) =>
-      (!status || status === current.status) &&
+    (m) =>
+      (!status || status === m.status) &&
       (!tag || m.tags.includes(tag)) &&
       [m.name, m.target, kinds[m.kind], ...m.tags].some((value) =>
         value.toLowerCase().includes(term),
@@ -117,19 +118,12 @@ function directory() {
     : null;
   const top = list.scrollTop;
   const id = selected();
-  const keys = entries.map(({ monitor: m, current, history, uptime24 }) =>
-    JSON.stringify([
-      m.id,
-      m.name,
-      current.status,
-      pct(uptime24),
-      history.length,
-      history.slice(-60).map((sample) => sample.status),
-    ]),
+  const keys = entries.map((m) =>
+    JSON.stringify([m.id, m.name, m.status, pct(m.uptime24), m.statuses]),
   );
   if (!entries.length || entries.length !== directoryKeys.length)
     list.replaceChildren();
-  entries.forEach(({ monitor: m, current, history, uptime24 }, index) => {
+  entries.forEach((m, index) => {
     const previous = list.children[index];
     if (previous && keys[index] === directoryKeys[index]) {
       previous.classList.toggle("active", id === m.id);
@@ -139,14 +133,15 @@ function directory() {
       m,
       row(
         el("b", "", m.name),
-        el("small", "rate " + current.status, pct(uptime24)),
+        badge(m.status),
+        el("small", "rate " + m.status, pct(m.uptime24)),
       ),
-      strip(history, "mini"),
+      strip(m.statuses, "mini"),
     );
-    link.title = m.name + " · " + states[current.status];
+    link.title = m.name + " · " + states[m.status];
     link.setAttribute(
       "aria-label",
-      link.title + " · " + pct(uptime24) + " uptime",
+      link.title + " · " + pct(m.uptime24) + " uptime over 24 hours",
     );
     link.classList.toggle("active", id === m.id);
     if (previous) previous.replaceWith(link);
@@ -189,63 +184,25 @@ function table(headers, rows, empty) {
   );
   return el("div", "scroll", grid);
 }
-function incidents(entries, all) {
-  const records = entries
-    .flatMap(({ monitor, incidents }) =>
-      incidents.map((i) => ({ ...i, monitor })),
-    )
-    .sort(
-      (a, b) =>
-        Number(a.end != null) - Number(b.end != null) || b.start - a.start,
-    );
+function incidents(entry) {
   return panel(
     el("h2", "", "Incidents"),
     table(
-      [...(all ? ["Monitor"] : []), "Started", "Resolved", "Message"],
-      records.map((i) => [
-        ...(all ? [monitorLink(i.monitor, i.monitor.name)] : []),
-        date(i.start),
-        i.end ? date(i.end) : el("span", "badge down", "Ongoing"),
-        i.message,
-      ]),
+      ["Started", "Resolved", "Message"],
+      entry.incidents
+        .slice()
+        .sort(
+          (a, b) =>
+            Number(a.end != null) - Number(b.end != null) || b.start - a.start,
+        )
+        .map((i) => [
+          date(i.start),
+          i.end ? date(i.end) : el("span", "badge down", "Ongoing"),
+          i.message,
+        ]),
       "No incidents recorded.",
     ),
   );
-}
-function overview() {
-  const entries = data.monitors;
-  const counts = el("section", "panel metrics totals");
-  for (const [status, label] of Object.entries(states)) {
-    const total = entries.filter((e) => e.current.status === status).length;
-    if (!total && status === "unknown") continue;
-    counts.append(metric(label, total, status));
-  }
-  const events = entries
-    .flatMap(({ monitor, history }) => history.map((s) => ({ ...s, monitor })))
-    .sort((a, b) => b.time - a.time);
-  return [
-    el("h1", "", "Overview"),
-    counts,
-    incidents(entries, true),
-    panel(
-      el("h2", "", "Latest checks"),
-      table(
-        ["Monitor", "Status", "Time", "Latency", "Message"],
-        events
-          .slice(0, 30)
-          .map((s) => [
-            monitorLink(s.monitor, s.monitor.name),
-            badge(s.status),
-            date(s.time),
-            latency(s),
-            s.message,
-          ]),
-        entries.length
-          ? "Waiting for checks."
-          : "Add a monitor to start checking your services.",
-      ),
-    ),
-  ];
 }
 function chart(history) {
   const samples = history.filter((s) => s.status === "up");
@@ -362,7 +319,7 @@ function detail(entry) {
       metric("Uptime · 30d", pct(uptime30)),
     ),
     panel(el("h2", "", "Response time (ms)"), chart(history)),
-    incidents([entry], false),
+    incidents(entry),
     panel(
       el("h2", "", "Check history"),
       table(
@@ -376,29 +333,9 @@ function detail(entry) {
     ),
   ];
 }
-let lastDetail;
-function render(source = "navigation") {
-  if (!data) return;
-  const entry = data.monitors.find((e) => e.monitor.id === selected());
-  if (!entry && selected() && selected() !== "overview") {
-    if (loading && source === "navigation") return;
-    history.replaceState(null, "", "#overview");
-  }
-  remember();
-  $("#overviewLink").classList.toggle("active", !entry);
-  if (source === "snapshot") directory();
-  else {
-    const list = $("#list");
-    list.querySelector(".active")?.classList.remove("active");
-    if (entry)
-      Array.from(list.children)
-        .find((link) => link.hash === location.hash)
-        ?.classList.add("active");
-  }
-  const detailKey = entry && JSON.stringify(entry);
-  if (entry && detailKey === lastDetail) return;
-  lastDetail = detailKey;
+function renderDetail(entry) {
   const view = $("#view");
+  view.removeAttribute("aria-busy");
   const offsets = new Map(
     Array.from(view.querySelectorAll(".scroll"), (node) => [
       node.previousElementSibling.textContent,
@@ -408,7 +345,7 @@ function render(source = "navigation") {
   const focus = view.contains(document.activeElement)
     ? document.activeElement.textContent
     : null;
-  view.replaceChildren(...(entry ? detail(entry) : overview()));
+  view.replaceChildren(...detail(entry));
   if (view.dataset.id === selected())
     view
       .querySelectorAll(".scroll")
@@ -441,18 +378,54 @@ async function checkResponse(response) {
   }
   throw Error((await response.text()) || response.statusText);
 }
+async function refreshDetail() {
+  const id = selected();
+  if (!id || id === "overview" || busy) return;
+  const load = (detailLoad = Symbol());
+  try {
+    const response = await fetch(
+      api + "/" + id,
+      detailValidator ? { headers: { "If-None-Match": detailValidator } } : {},
+    );
+    if (load !== detailLoad || id !== selected()) return;
+    if (response.status === 404) {
+      history.replaceState(null, "", "#overview");
+      navigate();
+      return;
+    }
+    if (response.status === 304) {
+      $("#detailError").textContent = "";
+      return;
+    }
+    await checkResponse(response);
+    const entry = await response.json();
+    if (load !== detailLoad || id !== selected()) return;
+    $("#detailError").textContent = "";
+    renderDetail(entry);
+    detailValidator = response.headers.get("ETag");
+  } catch (error) {
+    if (load !== detailLoad || id !== selected()) return;
+    $("#detailError").textContent =
+      "Could not update monitor. " + error.message;
+    if (!detailValidator) {
+      $("#view").removeAttribute("aria-busy");
+      $("#view").replaceChildren(button("Retry", refreshDetail));
+    }
+  } finally {
+    if (load === detailLoad) detailLoad = undefined;
+  }
+}
 async function refresh() {
   if (busy) return;
   const load = (loading = Symbol());
   try {
     const response = await fetch(
-      api,
+      api + "/summary",
       validator ? { headers: { "If-None-Match": validator } } : {},
     );
     if (load !== loading) return;
     if (response.status === 304 && data) {
       $("#error").textContent = "";
-      if ($("#view").dataset.id !== selected()) render("unchanged");
       return true;
     }
     await checkResponse(response);
@@ -461,7 +434,6 @@ async function refresh() {
     $("#error").textContent = "";
     validator = response.headers.get("ETag");
     const initial = !data;
-    $("#view").removeAttribute("aria-busy");
     $("#list").removeAttribute("aria-busy");
     data = next;
     $("#add").disabled = false;
@@ -474,7 +446,7 @@ async function refresh() {
     const tags = $("#tag"),
       last = initial ? saved.tag : tags.value;
     const names = Array.from(
-      new Set(data.monitors.flatMap((e) => e.monitor.tags)),
+      new Set(data.monitors.flatMap((m) => m.tags)),
     ).sort();
     if (
       names.length !== tags.options.length - 1 ||
@@ -487,16 +459,15 @@ async function refresh() {
     }
     tags.value = last || "";
     if (tags.selectedIndex < 0) tags.selectedIndex = 0;
-    render("snapshot");
+    directory();
     if (initial) revealSelection();
     return true;
   } catch (error) {
     if (load === loading) {
       $("#error").textContent = "Could not update monitors. " + error.message;
       if (!data) {
-        $("#view").removeAttribute("aria-busy");
         $("#list").removeAttribute("aria-busy");
-        $("#view").replaceChildren(button("Retry", refresh));
+        $("#list").replaceChildren(button("Retry", refresh));
       }
     }
   } finally {
@@ -508,7 +479,7 @@ async function mutate(url, body, method = "POST") {
   if (busy) return;
   busy = true;
   loading = false;
-  validator = undefined;
+  detailLoad = validator = detailValidator = undefined;
   $("#problem").textContent = "";
   const controls = document.querySelectorAll(
     "article button, form button, #add",
@@ -529,7 +500,10 @@ async function mutate(url, body, method = "POST") {
     busy = false;
     controls.forEach((b) => (b.disabled = false));
   }
-  if (ok) await refresh();
+  if (ok) {
+    if ($("#view").dataset.id === selected()) refreshDetail();
+    await refresh();
+  }
 }
 function input(value = "", type = "text", required = true) {
   const control = el("input");
@@ -657,11 +631,13 @@ function editor(m, clone = false) {
   if (m && !clone) paused.lastChild.textContent = "Paused";
   const alerts = el("div", "actions");
   const notify = m?.options.notify || [];
-  const choices = [...new Set([...data.channels, ...notify])].map((channel) => {
-    const option = toggle(channel, notify.includes(channel));
-    alerts.append(option);
-    return { channel, control: option.firstChild };
-  });
+  const choices = [...new Set([...(data?.channels ?? []), ...notify])].map(
+    (channel) => {
+      const option = toggle(channel, notify.includes(channel));
+      alerts.append(option);
+      return { channel, control: option.firstChild };
+    },
+  );
   if (!choices.length)
     alerts.append(el("small", "muted", "No notification channels configured."));
   const windows = el("div", "stack");
@@ -773,8 +749,6 @@ dialog.oncancel = (e) => {
 for (const [value, label] of Object.entries(states))
   $("#status").add(new Option(label, value));
 const saved = readSession();
-if (!location.hash && /^[a-f0-9]+$/.test(saved.id))
-  history.replaceState(null, "", "#" + saved.id);
 $("#query").value = saved.query || "";
 if (Object.hasOwn(states, saved.status)) $("#status").value = saved.status;
 for (const id of ["#query", "#status", "#tag"])
@@ -802,24 +776,47 @@ $("#browse").onclick = () =>
 $("#directory").onclick = (e) => {
   if (e.target.closest("a")) browse(false);
 };
-window.onhashchange = () => {
+function navigate() {
+  if (
+    selected() &&
+    !/^[a-f0-9]+$/i.test(selected()) &&
+    selected() !== "overview"
+  )
+    history.replaceState(null, "", "#overview");
+  const overview = !selected() || selected() === "overview";
+  $("main").classList.toggle("overview", overview);
   browse(false);
-  render();
+  detailValidator = detailLoad = undefined;
+  $("#detailError").textContent = "";
+  const view = $("#view");
+  view.dataset.id = selected();
+  view.replaceChildren();
+  if (!overview) {
+    view.setAttribute("aria-busy", "true");
+    view.append(el("p", "muted", "Loading monitor…"));
+    refreshDetail();
+  }
+  directory();
   revealSelection();
   scrollTo(0, 0);
-};
+}
+window.onhashchange = navigate;
 const pollInterval = 10000;
 let timer = setTimeout(poll, pollInterval);
 function poll() {
   timer = setTimeout(poll, pollInterval);
-  if (!document.hidden && !loading && !dialog.open) refresh();
+  if (document.hidden || dialog.open) return;
+  if (!loading) refresh();
+  if (!detailLoad) refreshDetail();
 }
 document.onvisibilitychange = async () => {
   if (document.hidden) return;
   const due = performance.now() + pollInterval;
+  refreshDetail();
   if (await refresh()) {
     clearTimeout(timer);
     timer = setTimeout(poll, due - performance.now());
   }
 };
 refresh();
+navigate();

@@ -152,19 +152,42 @@ impl History {
         })
     }
 
-    fn series(&mut self, id: &str, now: i64) -> Result<Arc<Series>, String> {
+    pub fn bars(&mut self, id: &str, now: i64) -> Result<(Option<f64>, Vec<String>), String> {
+        let uptime = self.uptime(id, now - DAY, now).map_err(error)?;
+        if let Some(row) = self.cached_series(id, now) {
+            return Ok((uptime, row.statuses.clone()));
+        }
+        let mut recent = self
+            .db
+            .prepare_cached(
+                "SELECT status FROM samples WHERE id=? AND time BETWEEN ? AND ?
+             ORDER BY time DESC,seq DESC LIMIT 60",
+            )
+            .map_err(error)?;
+        let mut statuses = recent
+            .query_map(params![id, now - 7 * DAY, now], |row| row.get(0))
+            .map_err(error)?
+            .collect::<SqlResult<Vec<String>>>()
+            .map_err(error)?;
+        statuses.reverse();
+        Ok((uptime, statuses))
+    }
+
+    fn cached_series(&mut self, id: &str, now: i64) -> Option<&Arc<Series>> {
         // After a clock rollback, another monitor's retention sweep can affect this window.
         if now < self.cache.purged_at {
             self.cache.rows.clear();
             self.cache.bytes = 0;
             self.cache.purged_at = 0;
         }
-        if let Some(row) = self
-            .cache
+        self.cache
             .rows
             .get(id)
             .filter(|row| (row.from..row.until).contains(&now))
-        {
+    }
+
+    fn series(&mut self, id: &str, now: i64) -> Result<Arc<Series>, String> {
+        if let Some(row) = self.cached_series(id, now) {
             return Ok(row.clone());
         }
         self.cache.forget(id);
@@ -332,6 +355,21 @@ mod tests {
             status: status.into(),
             latency: 42,
             message: format!("check {time}"),
+        }
+    }
+
+    #[test]
+    fn bars_match_detail_before_and_after_caching() {
+        let mut db = memory();
+        for i in 0..75 {
+            db.record("a", &sample(i / 2, if i % 3 == 0 { "down" } else { "up" }))
+                .unwrap();
+        }
+        for now in [30, 40, 7 * DAY + 25, 8 * DAY] {
+            let bars = db.bars("a", now).unwrap();
+            let detail = db.snapshot("a", now).unwrap();
+            assert_eq!(bars, (detail.uptime24, detail.series.statuses.clone()));
+            assert_eq!(db.bars("a", now).unwrap(), bars);
         }
     }
 

@@ -14,6 +14,7 @@
   const wallpaper = document.createElement("link");
   wallpaper.rel = "preload";
   wallpaper.as = "image";
+  wallpaper.fetchPriority = "low";
   wallpaper.href = theme === "dark" ? "/Night.webp" : "/Day.webp";
   document.head.append(wallpaper);
 })();

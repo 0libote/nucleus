@@ -100,14 +100,14 @@ def test(directory, binary):
         assert redirect.getheader("Location") == origin + "/board?test=1"
         plain.close()
 
-        for path in ("/", "/app.js", "/agent.md", "/board", "/draft", "/live", "/validate"):
+        for path in ("/", "/app.js", "/editor.js", "/agent.md", "/board", "/draft", "/live", "/validate"):
             request(path, 401)
         request("/board", 401, method="PUT")
         request("/draft", 401, method="POST")
         request("/", 401, Authorization="Basic " + base64.b64encode(b"owner:wrong").decode())
         request("/", 403, "owner", Host="other.invalid")
         request("/", 200, "owner")
-        assert origin + "/agent.md" in request("/app.js", 200, "owner")
+        assert origin + "/agent.md" in request("/editor.js", 200, "owner")
         request("/agent.md", 200, "agent")
         assert json.loads(request("/board", 200, "agent")) is None
         board = json.loads(request("/example.json", 200, "agent"))

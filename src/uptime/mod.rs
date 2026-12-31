@@ -9,7 +9,7 @@ use axum::{
     extract::{Path, State},
     http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Response},
-    routing::{delete, get, post},
+    routing::{get, post},
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -172,12 +172,30 @@ impl Service {
             .await
             .map_err(|_| "Storage task failed")?
     }
-    async fn snapshot(&self) -> Result<Vec<Row>, String> {
+    async fn snapshot(&self, id: Option<&str>) -> Result<Vec<Row>, String> {
+        self.read_monitors(id, |db, m, s, time| {
+            Ok(Row {
+                data: db.snapshot(&m.id, time)?,
+                monitor: json!(m),
+                current: json!(s),
+            })
+        })
+        .await
+    }
+
+    async fn read_monitors<T: Send + 'static>(
+        &self,
+        id: Option<&str>,
+        project: impl Fn(&mut history::History, Monitor, Sample, i64) -> Result<T, String>
+        + Send
+        + 'static,
+    ) -> Result<Vec<T>, String> {
         let entries = self
             .entries
             .lock()
             .await
             .iter()
+            .filter(|e| id.is_none_or(|id| e.config.id == id))
             .map(|e| (e.config.clone(), e.current.clone()))
             .collect::<Vec<_>>();
         let time = now();
@@ -186,18 +204,13 @@ impl Service {
             entries
                 .into_iter()
                 .map(|(m, mut s)| {
-                    let data = db.snapshot(&m.id, time)?;
                     if !m.paused && alerts::maintenance(&m, time) {
                         s.status = "maintenance".into();
                     } else if !m.paused && time - s.time > (m.interval * 2 + m.timeout) as i64 {
                         s.status = "unknown".into();
                         s.message = "Check overdue".into();
                     }
-                    Ok(Row {
-                        monitor: json!(m),
-                        current: json!(s),
-                        data,
-                    })
+                    project(db, m, s, time)
                 })
                 .collect()
         })
@@ -415,26 +428,64 @@ async fn push(State(app): State<App>, Path(token): Path<String>) -> Result<Statu
     e.wake.notify_one();
     Ok(StatusCode::NO_CONTENT)
 }
+impl Row {
+    fn view(&self) -> MonitorView<'_> {
+        MonitorView {
+            current: &self.current,
+            history: &self.data.series.history,
+            incidents: &self.data.series.incidents,
+            monitor: &self.monitor,
+            uptime24: self.data.uptime24,
+            uptime30: self.data.uptime30,
+        }
+    }
+}
+
+async fn summary_response(State(app): State<App>, headers: HeaderMap) -> Result<Response, Failure> {
+    let monitors = app
+        .read_monitors(None, |db, m, s, time| {
+            let (uptime24, statuses) = db.bars(&m.id, time)?;
+            Ok(json!({
+                "id": m.id, "name": m.name, "kind": m.kind,
+                "target": m.target, "tags": m.tags,
+                "status": s.status, "uptime24": uptime24, "statuses": statuses,
+            }))
+        })
+        .await
+        .map_err(internal)?;
+    conditional(
+        headers,
+        json!({
+            "channels": app.alerts.names(), "kuma_url": app.kuma, "monitors": monitors,
+        }),
+    )
+}
+
+async fn monitor_response(
+    State(app): State<App>,
+    Path(id): Path<String>,
+    headers: HeaderMap,
+) -> Result<Response, Failure> {
+    let rows = app.snapshot(Some(&id)).await.map_err(internal)?;
+    conditional(headers, rows.first().ok_or_else(missing)?.view())
+}
+
 async fn snapshot_response(
     State(app): State<App>,
     headers: HeaderMap,
 ) -> Result<Response, Failure> {
-    let rows = app.snapshot().await.map_err(internal)?;
-    let snapshot = Snapshot {
-        channels: app.alerts.names(),
-        kuma_url: &app.kuma,
-        monitors: rows
-            .iter()
-            .map(|r| MonitorView {
-                current: &r.current,
-                history: &r.data.series.history,
-                incidents: &r.data.series.incidents,
-                monitor: &r.monitor,
-                uptime24: r.data.uptime24,
-                uptime30: r.data.uptime30,
-            })
-            .collect(),
-    };
+    let rows = app.snapshot(None).await.map_err(internal)?;
+    conditional(
+        headers,
+        Snapshot {
+            channels: app.alerts.names(),
+            kuma_url: &app.kuma,
+            monitors: rows.iter().map(Row::view).collect(),
+        },
+    )
+}
+
+fn conditional(headers: HeaderMap, snapshot: impl Serialize) -> Result<Response, Failure> {
     let bytes = serde_json::to_vec(&snapshot).map_err(|e| internal(e.to_string()))?;
     let tag = format!("\"{:x}\"", super::fingerprint(&bytes));
     let unchanged = headers
@@ -506,7 +557,7 @@ pub fn routes() -> Result<Router, String> {
     let pages = status::routes(move || {
         let app = public.clone();
         Box::pin(async move {
-            let rows = app.snapshot().await?;
+            let rows = app.snapshot(None).await?;
             let monitors = rows
                 .into_iter()
                 .map(|r| {
@@ -552,7 +603,8 @@ pub fn routes() -> Result<Router, String> {
             }),
         )
         .route("/api/uptime", get(snapshot_response).post(save))
-        .route("/api/uptime/{id}", delete(remove))
+        .route("/api/uptime/summary", get(summary_response))
+        .route("/api/uptime/{id}", get(monitor_response).delete(remove))
         .route("/api/uptime/{id}/check", post(manual))
         .route("/push/{token}", get(push).post(push))
         .with_state(app)

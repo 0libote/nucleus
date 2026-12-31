@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <title>Uptime · Nucleus</title>
-    <link rel="preload" href="/api/uptime" as="fetch" crossorigin />
+    <link rel="preload" href="/api/uptime/summary" as="fetch" crossorigin />
     <script src="/theme.js"></script>
     <link rel="stylesheet" href="/uptime.css" />
     <link rel="stylesheet" href="/shared.css" />
@@ -49,9 +49,11 @@
         </button>
       </nav>
     </header>
-    <main>
+    <main class="overview">
+      <p role="alert" id="error"></p>
       <aside>
         <div class="row">
+          <h1 id="statusTitle">Service status</h1>
           <button id="add" disabled class="primary">＋ Add monitor</button
           ><button id="browse" aria-expanded="false" aria-controls="directory">
             Monitors
@@ -59,33 +61,31 @@
         </div>
         <section id="directory">
           <a id="overviewLink" href="#overview">Overview</a>
-          <input
-            type="search"
-            id="query"
-            aria-label="Search monitors"
-            placeholder="Search monitors…"
-          />
-          <div class="row">
-            <select id="status" aria-label="Filter by status">
-              <option value="">All states</option></select
-            ><select id="tag" aria-label="Filter by tag">
-              <option value="">All tags</option>
-            </select>
+          <div class="filters">
+            <input
+              type="search"
+              id="query"
+              aria-label="Search monitors"
+              placeholder="Search monitors…"
+            />
+            <div class="row">
+              <select id="status" aria-label="Filter by status">
+                <option value="">All states</option></select
+              ><select id="tag" aria-label="Filter by tag">
+                <option value="">All tags</option>
+              </select>
+            </div>
           </div>
           <div class="row muted">
-            <small id="count">Monitors</small><small>24h uptime</small>
+            <small id="count">Monitors</small
+            ><small><span id="range">Last 60 checks · </span>24h uptime</small>
           </div>
           <div id="list" aria-busy="true"></div>
         </section>
       </aside>
       <article>
-        <p role="alert" id="error"></p>
-        <div id="view" aria-busy="true">
-          <p role="status">Loading monitors…</p>
-          <div class="panel" aria-hidden="true"></div>
-          <div class="panel" aria-hidden="true"></div>
-          <div class="panel" aria-hidden="true"></div>
-        </div>
+        <p role="alert" id="detailError"></p>
+        <div id="view"></div>
       </article>
     </main>
     <dialog aria-labelledby="heading">

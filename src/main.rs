@@ -195,6 +195,7 @@ async fn guard(headers: HeaderMap, req: axum::extract::Request, next: Next) -> R
         req.uri().path(),
         "/style.css"
             | "/app.js"
+            | "/editor.js"
             | "/live.js"
             | "/theme.js"
             | "/shared.css"
@@ -236,6 +237,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         _ => return Err("Usage: nucleus [check path.json]".into()),
     }
     let adapters = adapters::load()?;
+    let has_live = !adapters.is_empty();
     let live = engine::start(
         adapters.keys().cloned().collect(),
         std::time::Duration::from_secs(30),
@@ -244,19 +246,25 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             async move { adapter.fetch().await }
         },
     );
+    let editor_js = include_str!("../web/editor.js");
     let live_js = include_str!("../web/live.js");
-    let app_js = include_str!("../web/app.js").replace(
-        "./live.js",
-        &format!("./live.js?v={:x}", fingerprint(live_js.as_bytes())),
-    );
-    let index_html = versioned_page(
+    let mut app_js = include_str!("../web/app.js").to_owned();
+    for (path, body) in [("./editor.js", editor_js), ("./live.js", live_js)] {
+        app_js = app_js.replace(
+            path,
+            &format!("{path}?v={:x}", fingerprint(body.as_bytes())),
+        );
+    }
+    let mut index_html = versioned_page(
         include_str!("../web/index.html"),
         &[
             ("/app.js", &app_js),
-            ("/live.js", live_js),
             ("/style.css", include_str!("../web/style.css")),
         ],
     );
+    if has_live {
+        index_html = index_html.replace("<header>", "<header data-live>");
+    }
     let app_js = axum::body::Bytes::from(app_js);
     #[cfg(feature = "uptime")]
     let (index, live) = if std::env::var("NUCLEUS_UPTIME").as_deref() == Ok("1") {
@@ -308,6 +316,15 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
                 (
                     [(header::CONTENT_TYPE, "text/css")],
                     include_str!("../web/shared.css"),
+                )
+            }),
+        )
+        .route(
+            "/editor.js",
+            get(async || {
+                (
+                    [(header::CONTENT_TYPE, "text/javascript")],
+                    include_str!("../web/editor.js"),
                 )
             }),
         )

@@ -58,7 +58,7 @@ def test(directory):
                 assert response.headers["Cache-Control"] == "no-store"
                 if path == "/uptime":
                     page = response.read().decode()
-                    assert 'rel="preload" href="/api/uptime" as="fetch"' in page
+                    assert 'rel="preload" href="/api/uptime/summary" as="fetch"' in page
                     for asset in ("shared.css", "theme.js", "uptime.js", "uptime.css"):
                         assert f'/{asset}?v=' in page
                         with urlopen("http://127.0.0.1:7576/" + asset, timeout=4) as static:
@@ -67,7 +67,9 @@ def test(directory):
         with urlopen(root + "/", timeout=4) as response:
             page = response.read().decode()
             assert response.headers["Cache-Control"] == "no-store"
-        for asset in ("app.js", "live.js", "style.css"):
+        assert 'href="/board"' in page and 'as="fetch"' in page
+        assert "data-live" not in page and "/editor.js" not in page and "/live.js" not in page
+        for asset in ("app.js", "style.css"):
             url = "/" + asset + "?v="
             assert url in page
             url += page.split(url, 1)[1].split('"', 1)[0]
@@ -75,8 +77,13 @@ def test(directory):
                 assert "immutable" in response.headers["Cache-Control"]
                 if asset == "app.js":
                     module = response.read().decode()
-                if asset == "live.js":
-                    assert "." + url in module
+        for asset in ("editor.js", "live.js"):
+            prefix = "./" + asset + "?v="
+            assert prefix in module
+            url = prefix[1:] + module.split(prefix, 1)[1].split('"', 1)[0]
+            with urlopen(root + url, timeout=4) as response:
+                assert response.headers.get_content_type() == "text/javascript"
+                assert "immutable" in response.headers["Cache-Control"]
         with urlopen(root + API, timeout=4) as response:
             tag = response.headers["ETag"]
         conditional = Request(root + API, headers={"If-None-Match": tag})
@@ -103,15 +110,24 @@ def test(directory):
         call(API, "POST", config)
         entry = wait_for("up")
         assert entry["incidents"][0]["end"] and 0 < entry["uptime24"] < 100
+        assert call(path) == entry
+        summary = call(API + "/summary")["monitors"]
+        assert summary == [dict(id=config["id"], name="Local", kind="http",
+                                target=config["target"], tags=[], status="up",
+                                uptime24=entry["uptime24"],
+                                statuses=[s["status"] for s in entry["history"]])]
         call(API, "POST", dict(config, paused=True))
         wait_for("paused")
         call(path + "/check", "POST", expected=400)
         call(path, "DELETE", expected=204)
+        call(path, expected=404)
+        assert not call(API + "/summary")["monitors"]
         assert not call(API)["monitors"]
         push = call(API, "POST", dict(config, id="", kind="push", target=""))
         url = "/push/" + push["options"]["token"]
         call(url, "POST", expected=204)
         wait_for("up")
+        assert push["options"]["token"] not in json.dumps(call(API + "/summary"))
         call(API + "/" + push["id"], "DELETE", expected=204)
         call(url, expected=404)
 
