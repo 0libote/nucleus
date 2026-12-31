@@ -1123,21 +1123,34 @@ main:has(#groups[aria-busy]) :is(h1, h2) {
   border: 1px solid var(--line);
   background: var(--control);
 }
+.icon-picker summary > span:not(.icon-tile) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .icon-picker summary strong {
+  flex: none;
   margin-left: auto;
   font-size: 14px;
   letter-spacing: normal;
   color: var(--accent);
 }
 .icon-tile {
-  display: grid;
-  place-items: center;
+  position: relative;
   flex: none;
   width: 32px;
   height: 32px;
-  color: white;
-  border-radius: 8px;
-  background: linear-gradient(155deg, var(--hi), var(--lo));
+}
+.icon-tile:is(.layers, .boxes, .code, .printer) {
+  width: 53px;
+}
+.icon-tile .badge {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  margin: 0;
+  transform: translate(-50%, -50%) scale(0.5);
 }
 .icon-picker input[type="search"] {
   font-size: 16px;

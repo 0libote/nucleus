@@ -141,15 +141,17 @@ function automaticIcon(link, group) {
   ) ?? [null, group.icon, "slate"];
   return { key, tone };
 }
+function badgeMark(key) {
+  const mark = el("span", null, "badge " + key);
+  mark.append(icon(key));
+  return mark;
+}
 function badge(link, group, parent) {
   const { key, tone } = link.icon
     ? { key: link.icon, tone: pack[link.icon][0] }
     : automaticIcon(link, group);
   parent.classList.add(tone);
-  const mark = el("span", null, "badge");
-  if (!link.icon) mark.classList.add(key);
-  mark.append(icon(key));
-  return mark;
+  return badgeMark(key);
 }
 
 async function api(path, method = "GET", value) {
@@ -173,9 +175,9 @@ async function edit(action) {
         el,
         button,
         tool,
-        icon,
         pack,
         automaticIcon,
+        badgeMark,
         present,
         notify,
         clearNotice,

@@ -72,9 +72,9 @@ export function createEditor({
   el,
   button,
   tool,
-  icon,
   pack,
   automaticIcon,
+  badgeMark,
   present,
   notify,
   clearNotice,
@@ -108,8 +108,8 @@ export function createEditor({
     const results = el("div", null, "icon-results");
     const title = (key) => key[0].toUpperCase() + key.slice(1);
     function preview(key, tone) {
-      const tile = el("span", null, "icon-tile " + tone);
-      tile.append(icon(key));
+      const tile = el("span", null, "icon-tile " + tone + " " + key);
+      tile.append(badgeMark(key));
       return tile;
     }
     function update() {
