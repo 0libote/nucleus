@@ -266,7 +266,7 @@ main.overview {
   }
   .overview #add {
     font-size: 13px;
-    padding: 9px;
+    padding: 11px 9px;
   }
   .overview #list a {
     padding-inline: 2px;
@@ -355,8 +355,8 @@ button:disabled {
 #theme {
   display: grid;
   place-items: center;
-  height: 42px;
-  width: 42px;
+  height: 44px;
+  width: 44px;
   padding: 8px;
 }
 #add {
@@ -751,6 +751,23 @@ footer {
   }
 }
 @media (max-width: 760px) {
+  button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+  }
+  nav a:not([hidden]) {
+    min-height: 44px;
+  }
+  nav a:not(.brand, [hidden]) {
+    display: inline-flex;
+    align-items: center;
+  }
+  .toggle {
+    min-height: 44px;
+  }
   body::before {
     background-size: cover;
   }
@@ -888,7 +905,7 @@ footer {
     gap: 6px;
   }
   .actions button {
-    padding: 8px 10px;
+    padding: 11px 12px;
     font-size: 13px;
   }
   .window {
@@ -901,7 +918,7 @@ footer {
   input:not([type="checkbox"]),
   select {
     font-size: 16px;
-    padding: 8px;
+    padding: 10px 9px;
   }
   .timing {
     gap: 6px;

@@ -671,7 +671,7 @@ h1 .tool {
   z-index: 1;
 }
 .editing.compact .row .grip {
-  top: calc(50% - 20px);
+  top: calc(50% - 22px);
 }
 .editing.compact .item {
   padding-left: 42px;
@@ -922,6 +922,30 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 590px) {
+  button,
+  .tabs a {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .tool {
+    width: 44px;
+    height: 44px;
+  }
+  .grip {
+    width: 44px;
+    height: 44px;
+  }
+  .compact .item {
+    padding-right: 48px;
+  }
+  .editing.compact .item {
+    padding-left: 52px;
+  }
+  #finder input[type="search"],
+  dialog input:not([type="checkbox"]),
+  dialog select {
+    min-height: 44px;
+  }
   body:before {
     background-size: cover;
   }
@@ -948,8 +972,8 @@ body:has(dialog[open]) {
     font-size: 0;
     padding: 0;
     gap: 0;
-    width: 42px;
-    height: 42px;
+    width: 44px;
+    height: 44px;
   }
   #tools button {
     padding: 9px 12px;
@@ -1032,15 +1056,13 @@ body:has(dialog[open]) {
 }
 @media (max-width: 590px) {
   .launcher .item > span:last-of-type {
-    padding-right: 20px;
+    padding-right: 34px;
   }
   .launcher .row > .tool {
-    bottom: 17px;
-    height: 32px;
-    width: 32px;
+    bottom: 0;
   }
   .compact .row > .tool {
-    bottom: calc(50% - 16px);
+    bottom: calc(50% - 22px);
   }
   #sheet {
     overscroll-behavior-y: contain;
@@ -1050,7 +1072,6 @@ body:has(dialog[open]) {
   .editing:not(.compact) .row .grip {
     top: 0;
     left: 0;
-    width: 30px;
   }
   .editing:not(.compact) .badge {
     max-width: calc(100% - 24px);
