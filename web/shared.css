@@ -193,3 +193,6 @@ main {
     width: 24px;
   }
 }
+:root[data-plain] body::before {
+  background: none;
+}

@@ -1110,3 +1110,78 @@ main:has(#groups[aria-busy]) :is(h1, h2) {
   grid-column: 1 / -1;
   text-align: center;
 }
+
+.bar .back,
+.preferences {
+  background: var(--glass);
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(22px);
+  border-radius: 20px;
+}
+.bar .back {
+  padding: 12px 18px;
+  text-decoration: none;
+  color: inherit;
+  font-weight: 550;
+}
+#settings {
+  max-width: 700px;
+}
+#settings .heading {
+  margin-bottom: 6px;
+}
+#settings p,
+.preferences small {
+  color: var(--muted);
+}
+#settings h2 {
+  margin-top: 28px;
+}
+.preferences {
+  padding: 0 20px;
+}
+.preferences label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0;
+  padding: 18px 0;
+}
+.preferences label + label {
+  border-top: 1px solid var(--line);
+}
+.preferences span {
+  flex: 1 1 260px;
+  font-weight: 600;
+}
+.preferences small {
+  display: block;
+  margin-top: 4px;
+}
+.preferences select {
+  flex: 1 0 155px;
+  max-width: 175px;
+}
+#settings footer {
+  justify-content: space-between;
+}
+@media (max-width: 530px) {
+  .preferences select {
+    max-width: none;
+  }
+}
+nav a.tool {
+  display: grid;
+  place-items: center;
+  color: inherit;
+}
+nav a.tool:hover {
+  background: var(--hover);
+}
+#settings [role="status"]:not(:empty) {
+  background: var(--glass);
+  padding: 6px 12px;
+  border-radius: 12px;
+}

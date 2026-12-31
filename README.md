@@ -8,6 +8,8 @@ A small, self-hosted dashboard written in Rust. Describe your services to an age
 
 With stable Rust installed, run `cargo run --release --locked` and open [Nucleus](http://127.0.0.1:7576). The example uses placeholder hosts. Choose **Edit dashboard** to replace them. Click a link in edit mode to change its name, address or group. Drag the handles or use the arrows to reorder, **Undo** to step back and **Save dashboard** to publish locally.
 
+Open **Settings** in the header to choose a theme, wallpaper, grid or list layout, and where service links open. Preferences save in this browser. **Restore defaults** leaves your shared dashboard and monitors untouched.
+
 The binary reads and writes `dashboard.json` in its working directory. Run one instance per directory. Use **Export** for a portable copy. Unsaved changes live in the tab and disappear on reload.
 
 ## Give it to an agent

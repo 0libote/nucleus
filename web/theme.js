@@ -1,6 +1,10 @@
-(() => {
+window.applyAppearance = () => {
   let theme;
   try {
+    document.documentElement.toggleAttribute(
+      "data-plain",
+      localStorage.nucleusBackground === "plain",
+    );
     theme = localStorage.getItem("nucleusTheme");
   } catch {
     // Storage can be denied in a private or embedded context.
@@ -11,13 +15,23 @@
       : "light";
   }
   document.documentElement.dataset.theme = theme;
+};
+window.applyAppearance();
+window.addEventListener("storage", window.applyAppearance);
+window.addEventListener("pageshow", window.applyAppearance);
+matchMedia("(prefers-color-scheme: dark)").addEventListener(
+  "change",
+  window.applyAppearance,
+);
+if (!document.documentElement.hasAttribute("data-plain")) {
+  const theme = document.documentElement.dataset.theme;
   const wallpaper = document.createElement("link");
   wallpaper.rel = "preload";
   wallpaper.as = "image";
   wallpaper.fetchPriority = "low";
   wallpaper.href = theme === "dark" ? "/Night.webp" : "/Day.webp";
   document.head.append(wallpaper);
-})();
+}
 // Native customizable selects keep form, keyboard and touch behavior for dynamic fields too.
 if (
   CSS.supports("appearance", "base-select") &&
