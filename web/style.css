@@ -16,7 +16,6 @@
   --muted: #43516b;
   --line: #ffffff94;
   --panel: #ffffff78;
-  --glass: #ffffffb8;
   --hover: #ffffffcf;
   --accent: #005ddd;
   --control: #ffffff87;
@@ -31,7 +30,6 @@
   --muted: #c0cfe6;
   --line: #ffffff2e;
   --panel: #10234191;
-  --glass: #10213ad9;
   --hover: #254073da;
   --control: #ffffff14;
   --accent: #76caff;
@@ -45,21 +43,10 @@ body {
   padding: 0 0 132px;
   letter-spacing: -0.02em;
 }
-body:before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  background: var(--wall) center/100% 100% no-repeat;
-  z-index: -1;
-}
 h1,
 h2,
 p {
   margin: 0;
-}
-main {
-  width: min(1120px, 92%);
-  margin: auto;
 }
 nav,
 #tools,
@@ -164,7 +151,6 @@ button:disabled {
 }
 .heading {
   flex-wrap: wrap;
-  margin: 4px 0 22px;
 }
 .heading > div:first-child {
   min-width: 0;
@@ -174,23 +160,10 @@ small {
   font-size: 13px;
   font-weight: 500;
 }
-h1 {
-  font-size: clamp(34px, 4.5vw, 50px);
-  line-height: 1.16;
-  letter-spacing: -0.055em;
-  overflow-wrap: anywhere;
-  margin-top: 3px;
-}
 #tools,
 .row,
 h2 {
   flex-wrap: wrap;
-}
-#tools:has(:only-child) .primary {
-  background: var(--glass);
-  border-color: var(--line);
-  color: var(--accent);
-  box-shadow: var(--shadow);
 }
 #groups {
   display: grid;
@@ -935,24 +908,8 @@ body:has(dialog[open]) {
   dialog select {
     min-height: 44px;
   }
-  body:before {
-    background-size: cover;
-  }
-  .heading {
-    margin: 0 0 21px;
-  }
-  h1 {
-    font-size: 32px;
-  }
   small {
     font-size: 12px;
-  }
-  #tools:has(:only-child) button {
-    font-size: 0;
-    padding: 0;
-    gap: 0;
-    width: 44px;
-    height: 44px;
   }
   #tools button {
     padding: 9px 12px;
@@ -1076,7 +1033,7 @@ body:has(dialog[open]) {
 }
 nav:empty {
   visibility: hidden;
-  height: 48px;
+  height: var(--bar-height);
 }
 main:has(#groups[aria-busy]) :is(h1, h2) {
   width: min(7em, 60vw);
