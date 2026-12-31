@@ -892,6 +892,13 @@ dialog::backdrop {
 .choices button:hover {
   background: var(--hover);
 }
+.choices button[aria-pressed="true"] {
+  background: var(--picker-highlight);
+  font-weight: 600;
+}
+.choices button .check {
+  margin-left: auto;
+}
 .choices svg {
   color: var(--accent);
 }
