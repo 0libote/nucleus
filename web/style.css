@@ -57,13 +57,10 @@ h2,
 p {
   margin: 0;
 }
-main,
-.bar {
+main {
   width: min(1120px, 92%);
   margin: auto;
 }
-.bar,
-strong,
 nav,
 #tools,
 footer,
@@ -82,16 +79,8 @@ button,
   align-items: center;
   gap: 8px;
 }
-.bar,
 .heading {
   justify-content: space-between;
-}
-.bar {
-  padding: 22px 0;
-}
-strong {
-  font-size: 19px;
-  letter-spacing: -0.045em;
 }
 nav,
 .tabs,
@@ -948,16 +937,6 @@ body:has(dialog[open]) {
   }
   body:before {
     background-size: cover;
-  }
-  .bar {
-    padding: 16px 0 12px;
-  }
-  strong {
-    font-size: 16px;
-    gap: 4px;
-  }
-  strong svg {
-    width: 24px;
   }
   .heading {
     margin: 0 0 21px;
