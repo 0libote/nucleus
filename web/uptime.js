@@ -55,22 +55,77 @@ const row = (...items) => el("div", "row", ...items);
 const panel = (...items) => el("section", "panel", ...items);
 const metric = (title, value, cls) =>
   el("div", "metric", el("span", "muted", title), el("strong", cls, value));
+function summarize(history) {
+  const items = (history || []).slice(-60);
+  if (!items.length) return "No checks recorded yet";
+  const counts = {};
+  for (const item of items) {
+    const status = typeof item === "string" ? item : item?.status;
+    if (states[status]) counts[status] = (counts[status] || 0) + 1;
+  }
+  const parts = Object.entries(states)
+    .filter(([status]) => counts[status])
+    .map(([status, label]) => counts[status] + " " + label.toLowerCase());
+  const missing = 60 - items.length;
+  return (
+    items.length +
+    (items.length === 1 ? " check" : " checks") +
+    ", newest on the right" +
+    (parts.length ? ": " + parts.join(", ") : "") +
+    (missing
+      ? ". " +
+        missing +
+        " earlier " +
+        (missing === 1 ? "slot has" : "slots have") +
+        " no recorded check" +
+        (missing === 1 ? "" : "s")
+      : "")
+  );
+}
 function strip(history, size) {
-  const bars = el("div", "bars " + size);
-  bars.setAttribute("aria-label", history.length + " recent checks");
-  for (let i = history.length - 60; i < history.length; i++) {
-    const sample = history[i];
-    const bar = el("i", size === "mini" ? sample : sample?.status);
-    if (sample && size === "large")
+  const items = (history || []).slice(-60);
+  const summary = summarize(items);
+  const bars = el("div", "bars " + size + (items.length ? "" : " empty"));
+  bars.setAttribute("role", "img");
+  bars.setAttribute(
+    "aria-label",
+    (size === "large" ? "Check history. " : "") + summary,
+  );
+  if (!items.length) {
+    bars.append(el("span", "bar-empty", "No checks recorded yet"));
+    return bars;
+  }
+  for (const sample of items) {
+    const status = typeof sample === "string" ? sample : sample?.status;
+    const bar = el("i", states[status] ? status : "missing");
+    if (sample && typeof sample === "object" && size === "large")
       bar.title = [
         date(sample.time),
-        states[sample.status],
+        states[status] || status,
         latency(sample),
         sample.message,
-      ].join(" · ");
+      ]
+        .filter(Boolean)
+        .join(" · ");
     bars.append(bar);
   }
   return bars;
+}
+function legend() {
+  const items = [...Object.entries(states), ["missing", "No check"]].map(
+    ([status, label]) =>
+      el("span", "legend-item", el("i", "swatch " + status), label),
+  );
+  return el(
+    "div",
+    "legend",
+    ...items,
+    el(
+      "small",
+      "legend-note",
+      "Newest on the right. Fewer than 60 bars means earlier checks were not recorded.",
+    ),
+  );
 }
 function monitorLink(m, ...children) {
   const link = el("a", "", ...children);
@@ -141,7 +196,11 @@ function directory() {
     link.title = m.name + " · " + states[m.status];
     link.setAttribute(
       "aria-label",
-      link.title + " · " + pct(m.uptime24) + " uptime over 24 hours",
+      link.title +
+        " · " +
+        pct(m.uptime24) +
+        " uptime over 24 hours · " +
+        summarize(m.statuses),
     );
     link.classList.toggle("active", id === m.id);
     if (previous) previous.replaceWith(link);
@@ -295,6 +354,7 @@ function detail(entry) {
       el("small", "muted", history.length + " recent checks"),
       el("small", "muted", date(current.time)),
     ),
+    legend(),
     el("p", "message", current.message),
   );
   if (m.kind === "push" && m.options.token) {
