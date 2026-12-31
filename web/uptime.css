@@ -23,7 +23,7 @@
   --maintenance: #225abe;
   --green: #0ab582;
   --shadow: 0 6px 24px #214ca018, inset 0 1px #ffffff54;
-  --wallpaper: url("/Day.webp");
+  --wall: url("/Day.webp");
   background: var(--bg);
   color: var(--text);
   font-variant-numeric: tabular-nums;
@@ -45,14 +45,7 @@
   --maintenance: #94c2ff;
   --green: #37dca1;
   --shadow: 0 8px 28px #020d2c30, inset 0 1px #ffffff0a;
-  --wallpaper: url("/Night.webp");
-}
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  z-index: -1;
-  background: var(--wallpaper) center / 100% 100% no-repeat;
+  --wall: url("/Night.webp");
 }
 body,
 p,
@@ -103,28 +96,29 @@ nav {
   border: 1px solid var(--rim);
   padding: 3px;
 }
-nav a:not([hidden]) {
-  display: flex;
-  align-items: center;
-  padding: 0 12px;
-  min-height: 40px;
-  border-radius: 99px;
-  white-space: nowrap;
+nav :is(a, button) {
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  box-shadow: none;
+  backdrop-filter: none;
+  background: none;
 }
-nav a:hover,
-#theme:hover {
+nav :is(a, button):hover {
   background: var(--tint);
 }
-body:has(main.overview) nav a[href="#overview"] {
+#theme {
+  order: 1;
+}
+body:has(main.overview) nav a[href="#overview"],
+body:not(:has(main.overview)) nav a[href="/"] {
   display: none;
 }
 [data-theme="dark"] .moon,
 [data-theme="light"] .sun {
   display: none;
-}
-main {
-  width: min(1320px, 94%);
-  margin: auto;
 }
 nav,
 .row,
@@ -145,7 +139,7 @@ main {
   display: grid;
   grid-template-columns: 310px minmax(0, 1fr);
   gap: 28px;
-  padding: 10px 0 50px;
+  padding-bottom: 50px;
   align-items: start;
 }
 aside {
@@ -212,14 +206,13 @@ dialog {
 }
 main.overview {
   display: block;
-  width: min(1120px, 92%);
-  padding-top: 4px;
 }
 .overview aside {
   display: grid;
   position: static;
   height: auto;
   grid-template-rows: auto auto;
+  gap: 0;
 }
 .overview #directory {
   display: flex;
@@ -229,11 +222,6 @@ main.overview {
 .overview #statusTitle,
 .overview #range {
   display: inline;
-}
-.overview #statusTitle {
-  font-size: clamp(34px, 4.5vw, 50px);
-  line-height: 1.16;
-  letter-spacing: -0.055em;
 }
 .overview #add {
   flex: none;
@@ -274,10 +262,6 @@ main.overview {
   }
 }
 @media (max-width: 480px) {
-  .overview #add {
-    font-size: 13px;
-    padding: 11px 9px;
-  }
   .overview #list a {
     padding-inline: 2px;
   }
@@ -362,18 +346,11 @@ button:disabled {
 .primary:hover {
   background: #064fbe;
 }
-#theme {
-  display: grid;
-  place-items: center;
-  height: 40px;
-  width: 40px;
-  padding: 0;
-  background: none;
-  border: none;
-  box-shadow: none;
-  backdrop-filter: none;
-}
 #add {
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 8px;
   flex: 1;
   font-size: 15px;
   padding: 12px;
@@ -763,14 +740,6 @@ footer {
     padding: 16px;
   }
 }
-@media (min-width: 591px) and (max-width: 760px) {
-  nav {
-    padding: 1px;
-  }
-  nav a:not([hidden]) {
-    min-height: 44px;
-  }
-}
 @media (max-width: 760px) {
   button {
     display: inline-flex;
@@ -781,9 +750,6 @@ footer {
   }
   .toggle {
     min-height: 44px;
-  }
-  body::before {
-    background-size: cover;
   }
   dialog {
     width: 100%;
@@ -803,7 +769,6 @@ footer {
   }
   main {
     display: block;
-    padding-top: 16px;
   }
   aside {
     position: static;
@@ -924,15 +889,5 @@ footer {
   }
   h1 {
     font-size: 29px;
-  }
-}
-@media (max-width: 590px) {
-  nav a:not([hidden]) {
-    min-height: 44px;
-    padding: 0 6px;
-    font-size: 12px;
-  }
-  .overview #statusTitle {
-    font-size: 32px;
   }
 }
