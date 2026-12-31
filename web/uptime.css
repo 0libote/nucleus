@@ -519,8 +519,7 @@ th,
     transparent 2px 5px
   );
 }
-.bars i.missing,
-.legend .swatch.missing {
+.bars i.missing {
   background: transparent;
   border: 1px dashed color-mix(in srgb, var(--muted) 45%, transparent);
 }

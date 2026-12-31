@@ -632,7 +632,6 @@ export function createEditor({
         comparison = undefined;
         history.length = 0;
       }
-      saving = false;
       render();
     } catch (e) {
       $("#error").textContent = e.message;

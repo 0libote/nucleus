@@ -671,7 +671,7 @@ h1 .tool {
   z-index: 1;
 }
 .editing.compact .row .grip {
-  top: calc(50% - 22px);
+  top: calc(50% - 20px);
 }
 .editing.compact .item {
   padding-left: 42px;
@@ -1001,6 +1001,9 @@ body:has(dialog[open]) {
   }
   .compact .row > .tool {
     bottom: calc(50% - 20px);
+  }
+  .editing.compact .row .grip {
+    top: calc(50% - 22px);
   }
   h2 {
     font-size: 17px;

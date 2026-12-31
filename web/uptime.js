@@ -112,9 +112,8 @@ function strip(history, size) {
   return bars;
 }
 function legend() {
-  const items = [...Object.entries(states), ["missing", "No check"]].map(
-    ([status, label]) =>
-      el("span", "legend-item", el("i", "swatch " + status), label),
+  const items = Object.entries(states).map(([status, label]) =>
+    el("span", "legend-item", el("i", "swatch " + status), label),
   );
   return el(
     "div",
