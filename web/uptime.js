@@ -333,6 +333,15 @@ function detail(entry) {
     ),
   ];
 }
+function focusKey(node) {
+  if (node.tagName === "BUTTON")
+    return { tag: "BUTTON", attr: null, value: node.textContent };
+  for (const attr of ["aria-label", "id", "name", "href", "placeholder"]) {
+    const value = node.getAttribute(attr);
+    if (value != null) return { tag: node.tagName, attr, value };
+  }
+  return null;
+}
 function renderDetail(entry) {
   const view = $("#view");
   view.removeAttribute("aria-busy");
@@ -342,9 +351,10 @@ function renderDetail(entry) {
       [node.scrollLeft, node.scrollTop],
     ]),
   );
-  const focus = view.contains(document.activeElement)
-    ? document.activeElement.textContent
+  const active = view.contains(document.activeElement)
+    ? document.activeElement
     : null;
+  const focus = active ? focusKey(active) : null;
   view.replaceChildren(...detail(entry));
   if (view.dataset.id === selected())
     view
@@ -355,10 +365,17 @@ function renderDetail(entry) {
         ),
       );
   view.dataset.id = selected();
-  if (focus)
-    Array.from(view.querySelectorAll("button"))
-      .find((b) => b.textContent === focus)
-      ?.focus({ preventScroll: true });
+  if (focus) {
+    const target =
+      focus.attr === null
+        ? Array.from(view.querySelectorAll("button")).find(
+            (b) => b.textContent === focus.value,
+          )
+        : Array.from(view.querySelectorAll(focus.tag)).find(
+            (node) => node.getAttribute(focus.attr) === focus.value,
+          );
+    target?.focus({ preventScroll: true });
+  }
 }
 async function request(url, method = "GET", body) {
   const response = await fetch(url, {
