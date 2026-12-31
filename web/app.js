@@ -249,21 +249,31 @@ function clearNotice() {
   toast.textContent = "";
 }
 const uptime = $(".uptime-link");
+const themeIcon = () =>
+  document.documentElement.dataset.theme === "dark" ? "sun" : "moon";
+const appearance = tool("Switch appearance", themeIcon(), () => {
+  localStorage.nucleusTheme =
+    document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  window.applyAppearance();
+  syncThemeIcon();
+});
+function syncThemeIcon() {
+  appearance.replaceChildren(icon(themeIcon()));
+}
 function syncPreferences() {
-  if (state.board && !state.editing) render();
+  syncThemeIcon();
+  if (state.board && !state.editing) renderGroups();
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener(
   "change",
-  syncPreferences,
+  syncThemeIcon,
 );
 window.addEventListener("pageshow", (event) => {
   if (event.persisted) syncPreferences();
 });
 window.addEventListener("storage", (event) => {
-  if (
-    !event.key ||
-    ["nucleusTheme", "nucleusLayout", "nucleusLinks"].includes(event.key)
-  )
+  if (event.key === "nucleusTheme") syncThemeIcon();
+  else if (!event.key || ["nucleusLayout", "nucleusLinks"].includes(event.key))
     syncPreferences();
 });
 function tool(label, key, action) {
@@ -546,16 +556,7 @@ function render() {
   nav.replaceChildren(
     tool("Dashboard options", "more", actionsMenu),
     tool("Build with AI", "spark", agent),
-    tool(
-      "Switch appearance",
-      document.documentElement.dataset.theme === "dark" ? "sun" : "moon",
-      () => {
-        localStorage.nucleusTheme =
-          document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-        window.applyAppearance();
-        render();
-      },
-    ),
+    appearance,
   );
   if (!editing) {
     const settings = el("a", null, "tool");
