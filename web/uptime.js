@@ -552,6 +552,75 @@ async function refresh() {
   }
 }
 const dialog = $("dialog");
+function swipeToDismiss(sheet, form, canDismiss) {
+  const media = matchMedia("(max-width: 760px)");
+  let touch;
+  function inHandle(target, y) {
+    if (y - sheet.getBoundingClientRect().top > 90) return false;
+    return (
+      target === sheet ||
+      target === form ||
+      (target instanceof Element && !!target.closest("h2"))
+    );
+  }
+  sheet.addEventListener(
+    "touchstart",
+    (event) => {
+      if (touch) {
+        if (event.touches.length > 1) touch = undefined;
+        return;
+      }
+      if (
+        !media.matches ||
+        !sheet.open ||
+        !canDismiss() ||
+        event.touches.length !== 1 ||
+        sheet.scrollTop > 0
+      )
+        return;
+      const start = event.touches[0];
+      if (!inHandle(event.target, start.clientY)) return;
+      touch = { id: start.identifier, x: start.clientX, y: start.clientY };
+    },
+    { passive: true },
+  );
+  sheet.addEventListener(
+    "touchmove",
+    (event) => {
+      if (!touch) return;
+      if (event.touches.length !== 1) {
+        touch = undefined;
+        return;
+      }
+      const point = event.touches[0];
+      const dy = point.clientY - touch.y;
+      if (
+        event.cancelable &&
+        canDismiss() &&
+        dy > 4 &&
+        dy > Math.abs(point.clientX - touch.x)
+      )
+        event.preventDefault();
+    },
+    { passive: false },
+  );
+  sheet.addEventListener("touchend", (event) => {
+    if (!touch) return;
+    const point = Array.from(event.changedTouches).find(
+      (candidate) => candidate.identifier === touch.id,
+    );
+    if (!point) return;
+    const dy = point.clientY - touch.y;
+    const dx = point.clientX - touch.x;
+    const dismiss = dy > 65 && dy > Math.abs(dx);
+    touch = undefined;
+    if (dismiss && canDismiss() && sheet.open) sheet.close();
+  });
+  sheet.addEventListener("touchcancel", () => {
+    touch = undefined;
+  });
+}
+swipeToDismiss(dialog, dialog.querySelector("form"), () => !busy);
 async function mutate(url, body, method = "POST") {
   if (busy) return;
   busy = true;

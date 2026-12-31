@@ -1,3 +1,71 @@
+function swipeToDismiss(dialog, form, canDismiss, query) {
+  const media = matchMedia(query);
+  let touch;
+  function inHandle(target, y) {
+    if (y - dialog.getBoundingClientRect().top > 90) return false;
+    return (
+      target === dialog ||
+      target === form ||
+      (target instanceof Element && !!target.closest("h2"))
+    );
+  }
+  dialog.addEventListener(
+    "touchstart",
+    (event) => {
+      if (touch) {
+        if (event.touches.length > 1) touch = undefined;
+        return;
+      }
+      if (
+        !media.matches ||
+        !dialog.open ||
+        !canDismiss() ||
+        event.touches.length !== 1 ||
+        dialog.scrollTop > 0
+      )
+        return;
+      const start = event.touches[0];
+      if (!inHandle(event.target, start.clientY)) return;
+      touch = { id: start.identifier, x: start.clientX, y: start.clientY };
+    },
+    { passive: true },
+  );
+  dialog.addEventListener(
+    "touchmove",
+    (event) => {
+      if (!touch) return;
+      if (event.touches.length !== 1) {
+        touch = undefined;
+        return;
+      }
+      const point = event.touches[0];
+      const dy = point.clientY - touch.y;
+      if (
+        event.cancelable &&
+        canDismiss() &&
+        dy > 4 &&
+        dy > Math.abs(point.clientX - touch.x)
+      )
+        event.preventDefault();
+    },
+    { passive: false },
+  );
+  dialog.addEventListener("touchend", (event) => {
+    if (!touch) return;
+    const point = Array.from(event.changedTouches).find(
+      (candidate) => candidate.identifier === touch.id,
+    );
+    if (!point) return;
+    const dy = point.clientY - touch.y;
+    const dx = point.clientX - touch.x;
+    const dismiss = dy > 65 && dy > Math.abs(dx);
+    touch = undefined;
+    if (dismiss && canDismiss() && dialog.open) dialog.close();
+  });
+  dialog.addEventListener("touchcancel", () => {
+    touch = undefined;
+  });
+}
 export function createEditor({
   state,
   $,
@@ -20,6 +88,12 @@ export function createEditor({
   let saving = false;
   let saveButton;
   $("#cancel").onclick = () => modal.close();
+  swipeToDismiss(
+    modal,
+    modal.querySelector("form"),
+    () => !$("#apply").disabled,
+    "(max-width: 590px)",
+  );
   function iconPicker(box, value, automatic) {
     const picker = el("details", null, "icon-picker");
     const summary = el("summary");
