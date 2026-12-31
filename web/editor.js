@@ -1,13 +1,83 @@
+function swipeToDismiss(dialog, form, canDismiss, query) {
+  const media = matchMedia(query);
+  let touch;
+  function inHandle(target, y) {
+    if (y - dialog.getBoundingClientRect().top > 90) return false;
+    return (
+      target === dialog ||
+      target === form ||
+      (target instanceof Element && !!target.closest("h2"))
+    );
+  }
+  dialog.addEventListener(
+    "touchstart",
+    (event) => {
+      if (touch) {
+        if (event.touches.length > 1) touch = undefined;
+        return;
+      }
+      if (
+        !media.matches ||
+        !dialog.open ||
+        !canDismiss() ||
+        event.touches.length !== 1 ||
+        dialog.scrollTop > 0
+      )
+        return;
+      const start = event.touches[0];
+      if (!inHandle(event.target, start.clientY)) return;
+      touch = { id: start.identifier, x: start.clientX, y: start.clientY };
+    },
+    { passive: true },
+  );
+  dialog.addEventListener(
+    "touchmove",
+    (event) => {
+      if (!touch) return;
+      if (event.touches.length !== 1) {
+        touch = undefined;
+        return;
+      }
+      const point = event.touches[0];
+      const dy = point.clientY - touch.y;
+      if (
+        event.cancelable &&
+        canDismiss() &&
+        dy > 4 &&
+        dy > Math.abs(point.clientX - touch.x)
+      )
+        event.preventDefault();
+    },
+    { passive: false },
+  );
+  dialog.addEventListener("touchend", (event) => {
+    if (!touch) return;
+    const point = Array.from(event.changedTouches).find(
+      (candidate) => candidate.identifier === touch.id,
+    );
+    if (!point) return;
+    const dy = point.clientY - touch.y;
+    const dx = point.clientX - touch.x;
+    const dismiss = dy > 65 && dy > Math.abs(dx);
+    touch = undefined;
+    if (dismiss && canDismiss() && dialog.open) dialog.close();
+  });
+  dialog.addEventListener("touchcancel", () => {
+    touch = undefined;
+  });
+}
 export function createEditor({
   state,
   $,
   el,
   button,
   tool,
-  icon,
   pack,
   automaticIcon,
+  badgeMark,
   present,
+  notify,
+  clearNotice,
   api,
   render,
 }) {
@@ -15,7 +85,15 @@ export function createEditor({
   const sheet = $("#sheet");
   const history = [];
   let comparison;
+  let saving = false;
+  let saveButton;
   $("#cancel").onclick = () => modal.close();
+  swipeToDismiss(
+    modal,
+    modal.querySelector("form"),
+    () => !$("#apply").disabled,
+    "(max-width: 590px)",
+  );
   function iconPicker(box, value, automatic) {
     const picker = el("details", null, "icon-picker");
     const summary = el("summary");
@@ -30,8 +108,8 @@ export function createEditor({
     const results = el("div", null, "icon-results");
     const title = (key) => key[0].toUpperCase() + key.slice(1);
     function preview(key, tone) {
-      const tile = el("span", null, "icon-tile " + tone);
-      tile.append(icon(key));
+      const tile = el("span", null, "icon-tile " + tone + " " + key);
+      tile.append(badgeMark(key));
       return tile;
     }
     function update() {
@@ -106,6 +184,7 @@ export function createEditor({
     update();
   }
   function form(title, fields, submit, action, hint) {
+    clearNotice();
     $("#heading").textContent = title;
     const box = $("#fields");
     box.replaceChildren();
@@ -389,7 +468,10 @@ export function createEditor({
       "Build with AI",
       [["Instructions for your agent", prompt, "textarea"]],
       "Copy instructions",
-      async () => navigator.clipboard.writeText(prompt),
+      async () => {
+        await navigator.clipboard.writeText(prompt);
+        notify("Instructions copied");
+      },
       "Local agent? Point it at http://127.0.0.1:7576/agent.md for a review link. Otherwise, review the links before sharing. Send these instructions and your changes to an agent, then paste its JSON into Import. Nothing is sent automatically.",
     );
     $("textarea").readOnly = true;
@@ -538,6 +620,9 @@ export function createEditor({
     );
   }
   async function save() {
+    if (saving) return;
+    saving = true;
+    if (saveButton) saveButton.disabled = true;
     try {
       const draft = structuredClone(state.board);
       await api("/board", "PUT", { base: state.base, draft });
@@ -550,6 +635,9 @@ export function createEditor({
       render();
     } catch (e) {
       $("#error").textContent = e.message;
+    } finally {
+      saving = false;
+      if (saveButton) saveButton.disabled = false;
     }
   }
   async function review() {
@@ -606,7 +694,11 @@ export function createEditor({
         dirty ? "" : "primary",
       ),
     );
-    if (dirty || !base) tools.append(button("Save dashboard", save, "primary"));
+    if (dirty || !base) {
+      saveButton = button("Save dashboard", save, "primary");
+      saveButton.disabled = saving;
+      tools.append(saveButton);
+    } else saveButton = undefined;
 
     renderReview();
   }

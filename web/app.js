@@ -20,6 +20,7 @@ const paths = {
   lines: "M3 5h18M3 12h18M3 19h18",
   more: "M4 12h.3M12 12h.3M20 12h.3",
   moon: "M20.6 14.2A9 9 0 0 1 9.8 3.4 9 9 0 1 0 20.6 14.2Z",
+  check: "M5 12l4 4L19 6",
   sun: "M17 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2",
   close: "M6 6l12 12M6 18 18 6",
   copy: "M8 8h13v13H8zM4 16H3V3h13v1",
@@ -140,15 +141,17 @@ function automaticIcon(link, group) {
   ) ?? [null, group.icon, "slate"];
   return { key, tone };
 }
+function badgeMark(key) {
+  const mark = el("span", null, "badge " + key);
+  mark.append(icon(key));
+  return mark;
+}
 function badge(link, group, parent) {
   const { key, tone } = link.icon
     ? { key: link.icon, tone: pack[link.icon][0] }
     : automaticIcon(link, group);
   parent.classList.add(tone);
-  const mark = el("span", null, "badge");
-  if (!link.icon) mark.classList.add(key);
-  mark.append(icon(key));
-  return mark;
+  return badgeMark(key);
 }
 
 async function api(path, method = "GET", value) {
@@ -172,10 +175,12 @@ async function edit(action) {
         el,
         button,
         tool,
-        icon,
         pack,
         automaticIcon,
+        badgeMark,
         present,
+        notify,
+        clearNotice,
         api,
         render,
       });
@@ -223,13 +228,41 @@ const modal = $("dialog");
 const sheet = $("#sheet"),
   dock = $("#dock"),
   finder = $("#finder");
+const toast = el("div");
+toast.id = "toast";
+toast.setAttribute("role", "status");
+toast.setAttribute("aria-live", "polite");
+toast.setAttribute("aria-atomic", "true");
+document.body.append(toast);
+let toastTimer;
+function notify(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toastTimer = setTimeout(() => {
+    toast.textContent = "";
+  }, 3000);
+}
+function clearNotice() {
+  clearTimeout(toastTimer);
+  toast.textContent = "";
+}
 const uptime = $(".uptime-link");
 let activity = false;
 let compact = localStorage.nucleusLayout === "list";
 const dark = matchMedia("(prefers-color-scheme: dark)");
+function storedTheme() {
+  const value = localStorage.nucleusTheme;
+  return value === "light" || value === "dark" ? value : null;
+}
 function theme() {
   document.documentElement.dataset.theme =
-    localStorage.nucleusTheme || (dark.matches ? "dark" : "light");
+    storedTheme() ?? (dark.matches ? "dark" : "light");
+}
+function applyTheme(value) {
+  if (value) localStorage.nucleusTheme = value;
+  else localStorage.removeItem("nucleusTheme");
+  theme();
+  render();
 }
 theme();
 function syncTheme() {
@@ -266,6 +299,7 @@ search.onkeydown = (e) => {
   }
 };
 function present(title, actions, link, group) {
+  clearNotice();
   const close = tool("Close", "close", () => sheet.close());
   const h = el("h2", title);
   h.id = "sheet-title";
@@ -276,12 +310,18 @@ function present(title, actions, link, group) {
   if (link && readings[link.url])
     sheet.append(live.metrics(readings[link.url]));
   const list = el("div", null, "choices");
-  for (const [name, key, action] of actions) {
+  for (const [name, key, action, active] of actions) {
     const b = button(name, () => {
       sheet.close();
       action();
     });
     b.prepend(icon(key));
+    if (active !== undefined) b.setAttribute("aria-pressed", String(active));
+    if (active) {
+      const check = icon("check");
+      check.classList.add("check");
+      b.append(check);
+    }
     list.append(b);
   }
   sheet.append(list);
@@ -319,7 +359,11 @@ function details(link, group) {
         async () => {
           try {
             await navigator.clipboard.writeText(link.url);
+            if ($("#error").textContent === "Could not copy address.")
+              $("#error").textContent = "";
+            notify("Address copied");
           } catch {
+            clearNotice();
             $("#error").textContent = "Could not copy address.";
           }
         },
@@ -331,6 +375,7 @@ function details(link, group) {
   );
 }
 function actionsMenu() {
+  const themePreference = storedTheme();
   present("Dashboard", [
     ["Build with AI", "spark", agent],
     ["Import", "folder", importBoard],
@@ -345,13 +390,22 @@ function actionsMenu() {
       },
     ],
     [
-      "Use system appearance",
+      "Light appearance",
       "sun",
-      () => {
-        localStorage.removeItem("nucleusTheme");
-        theme();
-        render();
-      },
+      () => applyTheme("light"),
+      themePreference === "light",
+    ],
+    [
+      "Dark appearance",
+      "moon",
+      () => applyTheme("dark"),
+      themePreference === "dark",
+    ],
+    [
+      "System appearance",
+      "monitor",
+      () => applyTheme(null),
+      themePreference === null,
     ],
     ...(window.nucleusSignOut
       ? [["Sign out", "arrow", window.nucleusSignOut]]
@@ -560,10 +614,9 @@ function render() {
       "Switch appearance",
       document.documentElement.dataset.theme === "dark" ? "sun" : "moon",
       () => {
-        localStorage.nucleusTheme =
-          document.documentElement.dataset.theme === "dark" ? "light" : "dark";
-        theme();
-        render();
+        applyTheme(
+          document.documentElement.dataset.theme === "dark" ? "light" : "dark",
+        );
       },
     ),
   );

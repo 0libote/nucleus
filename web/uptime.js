@@ -55,22 +55,76 @@ const row = (...items) => el("div", "row", ...items);
 const panel = (...items) => el("section", "panel", ...items);
 const metric = (title, value, cls) =>
   el("div", "metric", el("span", "muted", title), el("strong", cls, value));
+function summarize(history) {
+  const items = (history || []).slice(-60);
+  if (!items.length) return "No checks recorded yet";
+  const counts = {};
+  for (const item of items) {
+    const status = typeof item === "string" ? item : item?.status;
+    if (states[status]) counts[status] = (counts[status] || 0) + 1;
+  }
+  const parts = Object.entries(states)
+    .filter(([status]) => counts[status])
+    .map(([status, label]) => counts[status] + " " + label.toLowerCase());
+  const missing = 60 - items.length;
+  return (
+    items.length +
+    (items.length === 1 ? " check" : " checks") +
+    ", newest on the right" +
+    (parts.length ? ": " + parts.join(", ") : "") +
+    (missing
+      ? ". " +
+        missing +
+        " earlier " +
+        (missing === 1 ? "slot has" : "slots have") +
+        " no recorded check" +
+        (missing === 1 ? "" : "s")
+      : "")
+  );
+}
 function strip(history, size) {
-  const bars = el("div", "bars " + size);
-  bars.setAttribute("aria-label", history.length + " recent checks");
-  for (let i = history.length - 60; i < history.length; i++) {
-    const sample = history[i];
-    const bar = el("i", size === "mini" ? sample : sample?.status);
-    if (sample && size === "large")
+  const items = (history || []).slice(-60);
+  const summary = summarize(items);
+  const bars = el("div", "bars " + size + (items.length ? "" : " empty"));
+  bars.setAttribute("role", "img");
+  bars.setAttribute(
+    "aria-label",
+    (size === "large" ? "Check history. " : "") + summary,
+  );
+  if (!items.length) {
+    bars.append(el("span", "bar-empty", "No checks recorded yet"));
+    return bars;
+  }
+  for (const sample of items) {
+    const status = typeof sample === "string" ? sample : sample?.status;
+    const bar = el("i", states[status] ? status : "missing");
+    if (sample && typeof sample === "object" && size === "large")
       bar.title = [
         date(sample.time),
-        states[sample.status],
+        states[status] || status,
         latency(sample),
         sample.message,
-      ].join(" · ");
+      ]
+        .filter(Boolean)
+        .join(" · ");
     bars.append(bar);
   }
   return bars;
+}
+function legend() {
+  const items = Object.entries(states).map(([status, label]) =>
+    el("span", "legend-item", el("i", "swatch " + status), label),
+  );
+  return el(
+    "div",
+    "legend",
+    ...items,
+    el(
+      "small",
+      "legend-note",
+      "Newest on the right. Fewer than 60 bars means earlier checks were not recorded.",
+    ),
+  );
 }
 function monitorLink(m, ...children) {
   const link = el("a", "", ...children);
@@ -141,7 +195,11 @@ function directory() {
     link.title = m.name + " · " + states[m.status];
     link.setAttribute(
       "aria-label",
-      link.title + " · " + pct(m.uptime24) + " uptime over 24 hours",
+      link.title +
+        " · " +
+        pct(m.uptime24) +
+        " uptime over 24 hours · " +
+        summarize(m.statuses),
     );
     link.classList.toggle("active", id === m.id);
     if (previous) previous.replaceWith(link);
@@ -295,6 +353,7 @@ function detail(entry) {
       el("small", "muted", history.length + " recent checks"),
       el("small", "muted", date(current.time)),
     ),
+    legend(),
     el("p", "message", current.message),
   );
   if (m.kind === "push" && m.options.token) {
@@ -333,6 +392,15 @@ function detail(entry) {
     ),
   ];
 }
+function focusKey(node) {
+  if (node.tagName === "BUTTON")
+    return { tag: "BUTTON", attr: null, value: node.textContent };
+  for (const attr of ["aria-label", "id", "name", "href", "placeholder"]) {
+    const value = node.getAttribute(attr);
+    if (value != null) return { tag: node.tagName, attr, value };
+  }
+  return null;
+}
 function renderDetail(entry) {
   const view = $("#view");
   view.removeAttribute("aria-busy");
@@ -342,9 +410,10 @@ function renderDetail(entry) {
       [node.scrollLeft, node.scrollTop],
     ]),
   );
-  const focus = view.contains(document.activeElement)
-    ? document.activeElement.textContent
+  const active = view.contains(document.activeElement)
+    ? document.activeElement
     : null;
+  const focus = active ? focusKey(active) : null;
   view.replaceChildren(...detail(entry));
   if (view.dataset.id === selected())
     view
@@ -355,10 +424,17 @@ function renderDetail(entry) {
         ),
       );
   view.dataset.id = selected();
-  if (focus)
-    Array.from(view.querySelectorAll("button"))
-      .find((b) => b.textContent === focus)
-      ?.focus({ preventScroll: true });
+  if (focus) {
+    const target =
+      focus.attr === null
+        ? Array.from(view.querySelectorAll("button")).find(
+            (b) => b.textContent === focus.value,
+          )
+        : Array.from(view.querySelectorAll(focus.tag)).find(
+            (node) => node.getAttribute(focus.attr) === focus.value,
+          );
+    target?.focus({ preventScroll: true });
+  }
 }
 async function request(url, method = "GET", body) {
   const response = await fetch(url, {
@@ -475,6 +551,75 @@ async function refresh() {
   }
 }
 const dialog = $("dialog");
+function swipeToDismiss(sheet, form, canDismiss) {
+  const media = matchMedia("(max-width: 760px)");
+  let touch;
+  function inHandle(target, y) {
+    if (y - sheet.getBoundingClientRect().top > 90) return false;
+    return (
+      target === sheet ||
+      target === form ||
+      (target instanceof Element && !!target.closest("h2"))
+    );
+  }
+  sheet.addEventListener(
+    "touchstart",
+    (event) => {
+      if (touch) {
+        if (event.touches.length > 1) touch = undefined;
+        return;
+      }
+      if (
+        !media.matches ||
+        !sheet.open ||
+        !canDismiss() ||
+        event.touches.length !== 1 ||
+        sheet.scrollTop > 0
+      )
+        return;
+      const start = event.touches[0];
+      if (!inHandle(event.target, start.clientY)) return;
+      touch = { id: start.identifier, x: start.clientX, y: start.clientY };
+    },
+    { passive: true },
+  );
+  sheet.addEventListener(
+    "touchmove",
+    (event) => {
+      if (!touch) return;
+      if (event.touches.length !== 1) {
+        touch = undefined;
+        return;
+      }
+      const point = event.touches[0];
+      const dy = point.clientY - touch.y;
+      if (
+        event.cancelable &&
+        canDismiss() &&
+        dy > 4 &&
+        dy > Math.abs(point.clientX - touch.x)
+      )
+        event.preventDefault();
+    },
+    { passive: false },
+  );
+  sheet.addEventListener("touchend", (event) => {
+    if (!touch) return;
+    const point = Array.from(event.changedTouches).find(
+      (candidate) => candidate.identifier === touch.id,
+    );
+    if (!point) return;
+    const dy = point.clientY - touch.y;
+    const dx = point.clientX - touch.x;
+    const dismiss = dy > 65 && dy > Math.abs(dx);
+    touch = undefined;
+    if (dismiss && canDismiss() && sheet.open) sheet.close();
+  });
+  sheet.addEventListener("touchcancel", () => {
+    touch = undefined;
+  });
+}
+swipeToDismiss(dialog, dialog.querySelector("form"), () => !busy);
 async function mutate(url, body, method = "POST") {
   if (busy) return;
   busy = true;
