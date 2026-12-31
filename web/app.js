@@ -176,6 +176,8 @@ async function edit(action) {
         pack,
         automaticIcon,
         present,
+        notify,
+        clearNotice,
         api,
         render,
       });
@@ -223,6 +225,24 @@ const modal = $("dialog");
 const sheet = $("#sheet"),
   dock = $("#dock"),
   finder = $("#finder");
+const toast = el("div");
+toast.id = "toast";
+toast.setAttribute("role", "status");
+toast.setAttribute("aria-live", "polite");
+toast.setAttribute("aria-atomic", "true");
+document.body.append(toast);
+let toastTimer;
+function notify(message) {
+  clearTimeout(toastTimer);
+  toast.textContent = message;
+  toastTimer = setTimeout(() => {
+    toast.textContent = "";
+  }, 3000);
+}
+function clearNotice() {
+  clearTimeout(toastTimer);
+  toast.textContent = "";
+}
 const uptime = $(".uptime-link");
 let activity = false;
 let compact = localStorage.nucleusLayout === "list";
@@ -266,6 +286,7 @@ search.onkeydown = (e) => {
   }
 };
 function present(title, actions, link, group) {
+  clearNotice();
   const close = tool("Close", "close", () => sheet.close());
   const h = el("h2", title);
   h.id = "sheet-title";
@@ -319,7 +340,11 @@ function details(link, group) {
         async () => {
           try {
             await navigator.clipboard.writeText(link.url);
+            if ($("#error").textContent === "Could not copy address.")
+              $("#error").textContent = "";
+            notify("Address copied");
           } catch {
+            clearNotice();
             $("#error").textContent = "Could not copy address.";
           }
         },

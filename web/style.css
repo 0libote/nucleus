@@ -735,6 +735,38 @@ section.drop {
 section > button {
   margin-top: 12px;
 }
+#toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(100px + env(safe-area-inset-bottom));
+  z-index: 5;
+  max-width: min(360px, calc(100vw - 32px));
+  padding: 11px 18px;
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--sheet);
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(22px) saturate(142%);
+  font-size: 14px;
+  font-weight: 550;
+  text-align: center;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition:
+    opacity 0.18s,
+    transform 0.18s;
+}
+#toast:not(:empty) {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+@media (prefers-reduced-motion: reduce) {
+  #toast {
+    transition: none;
+  }
+}
 dialog {
   width: min(520px, 94vw);
   border: 1px solid var(--line);

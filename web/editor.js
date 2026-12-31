@@ -8,6 +8,8 @@ export function createEditor({
   pack,
   automaticIcon,
   present,
+  notify,
+  clearNotice,
   api,
   render,
 }) {
@@ -108,6 +110,7 @@ export function createEditor({
     update();
   }
   function form(title, fields, submit, action, hint) {
+    clearNotice();
     $("#heading").textContent = title;
     const box = $("#fields");
     box.replaceChildren();
@@ -391,7 +394,10 @@ export function createEditor({
       "Build with AI",
       [["Instructions for your agent", prompt, "textarea"]],
       "Copy instructions",
-      async () => navigator.clipboard.writeText(prompt),
+      async () => {
+        await navigator.clipboard.writeText(prompt);
+        notify("Instructions copied");
+      },
       "Local agent? Point it at http://127.0.0.1:7576/agent.md for a review link. Otherwise, review the links before sharing. Send these instructions and your changes to an agent, then paste its JSON into Import. Nothing is sent automatically.",
     );
     $("textarea").readOnly = true;
