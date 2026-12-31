@@ -237,6 +237,15 @@ h2 > svg {
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 15px;
 }
+@media (min-width: 981px) {
+  .launcher:not(.compact, .activity) .list:has(> .row:nth-child(3):last-child),
+  .launcher:not(.compact, .activity) .list:has(> .row:nth-child(6):last-child) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .launcher:not(.compact, .activity) .list:has(> .row:nth-child(4):last-child) {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
 .row,
 .empty {
   position: relative;
@@ -653,7 +662,6 @@ h1 .tool {
   gap: 2px;
 }
 .editing h2 .plus {
-  margin-left: auto;
   background: var(--control);
 }
 .editing .row .grip {
