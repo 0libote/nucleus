@@ -298,8 +298,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     #[cfg(feature = "uptime")]
     let (index, live) = if std::env::var("NUCLEUS_UPTIME").as_deref() == Ok("1") {
         let page = index_html.replace(
-            "<div id=\"finder\" hidden>",
-            r#"<a class="uptime-link" href="/uptime">Uptime</a><div id="finder" hidden>"#,
+            "<div id=\"finder\"></div>",
+            r#"<a class="uptime-link" href="/uptime">Uptime</a><div id="finder"></div>"#,
         );
         (axum::body::Bytes::from(page), live.merge(uptime::routes()?))
     } else {

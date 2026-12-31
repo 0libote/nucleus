@@ -217,7 +217,8 @@ document.addEventListener("keydown", (event) => {
     return;
   if (event.key === "/" && event.target !== search) {
     event.preventDefault();
-    openSearch();
+    search.focus();
+    search.select();
   } else if (
     event.key === "Enter" &&
     event.target === search &&
@@ -228,7 +229,6 @@ document.addEventListener("keydown", (event) => {
 });
 const modal = $("dialog");
 const sheet = $("#sheet"),
-  dock = $("#dock"),
   finder = $("#finder");
 const toast = el("div");
 toast.id = "toast";
@@ -284,21 +284,12 @@ function tool(label, key, action) {
   b.append(icon(key));
   return b;
 }
-function openSearch() {
-  finder.hidden = false;
-  search.focus();
-  search.select();
-}
-function clearSearch() {
-  finder.hidden = true;
-  search.value = "";
-  filterGroups();
-}
-finder.append(tool("Close search", "close", clearSearch));
 search.onkeydown = (e) => {
   if (e.key === "Escape") {
     e.preventDefault();
-    clearSearch();
+    search.value = "";
+    filterGroups();
+    search.blur();
   }
 };
 function present(title, actions, link, group) {
@@ -395,21 +386,6 @@ function actionsMenu() {
       : []),
   ]);
 }
-function renderDock() {
-  const { editing } = state;
-  dock.hidden = editing;
-  if (editing) return;
-  const items = [];
-  if (uptime) {
-    const tabs = el("div", null, "tabs");
-    uptime.replaceChildren(icon("server"), "Uptime");
-    tabs.append(uptime);
-    items.push(tabs);
-  }
-  items.push(tool("Search", "search", openSearch));
-  dock.replaceChildren(...items);
-}
-
 let readings = {};
 function summary(link) {
   const reading = readings[link.url];
@@ -546,12 +522,9 @@ function render() {
   const { board, base, editing } = state;
   const heading = $("h1");
   heading.textContent = board.title;
-  renderDock();
   if (!editing) $("#mode").textContent = base ? "" : "Example · Sample links";
-  if (editing) {
-    finder.hidden = true;
-    search.value = "";
-  }
+  finder.hidden = editing;
+  if (editing) search.value = "";
   const nav = $("nav");
   nav.replaceChildren(
     tool("Dashboard options", "more", actionsMenu),
@@ -565,6 +538,10 @@ function render() {
     settings.setAttribute("aria-label", "Settings");
     settings.append(icon("settings"));
     nav.append(settings);
+    if (uptime) {
+      uptime.replaceChildren(icon("server"), el("span", "Uptime"));
+      nav.append(uptime);
+    }
   }
   const tools = $("#tools");
   tools.replaceChildren();
