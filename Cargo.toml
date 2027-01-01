@@ -30,5 +30,5 @@ features = ["bundled", "fallible_uint"]
 optional = true
 
 [dependencies.getrandom]
-version = "0.3"
+version = "0.4"
 optional = true
