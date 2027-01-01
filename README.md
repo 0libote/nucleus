@@ -1,15 +1,42 @@
 # Nucleus
 
-A self-hosted dashboard for your homelab. Group your services, see what’s running and check when a service last went down.
+**A homelab dashboard built to use as little memory and CPU as possible.**
+
+One Rust binary serves the entire dashboard. One JSON file stores your links. You can search, rearrange and edit them in your browser without running a database, a Node.js server or an AI model.
+
+Nucleus also offers a **built-in alternative to Uptime Kuma**. Enable [uptime monitoring](UPTIME.md) to check your services, get outage alerts and publish status pages without running a separate monitoring server.
+
+**6.1 MiB of RAM at idle** was the highest reading across five Linux runs with the example dashboard and monitoring off. [See how we measured it](#how-light-is-it).
 
 ![Nucleus in dark mode with infrastructure, media and workspace shortcuts](docs/images/dark.png)
 
 [Light mode](docs/images/light.png) · [Uptime console](docs/images/uptime.png) · [Example dashboard](web/example.json) · [Roadmap](#roadmap)
 
-Nucleus ships the frontend inside one Rust binary. The default dashboard stores your links in a JSON file and needs no database, Node runtime or model account.
+## How light is it?
+
+On a Linux x86-64 host, the server took a median **2.1 ms** from launch to the first complete response over loopback. Across five three-second idle windows, the OS recorded **no CPU ticks** for Nucleus.
+
+These [benchmark results](benchmarks/README.md) are for the server process at `352de49`, built with `cargo build --release --locked --all-features`. We used the [example board](web/example.json) with integrations and uptime monitoring off. Memory is resident set size (RSS), including shared pages. Startup excludes browser rendering, and CPU use below the OS timer’s resolution can go unrecorded.
+
+## How Nucleus compares
+
+Nucleus can be your start page, your uptime monitor, or both. Turn on monitoring and the same process keeps checking your services after you close the browser.
+
+| Project | App launcher | Service checks | Outage alerts & status pages |
+| --- | --- | --- | --- |
+| **Nucleus** | **Visual editor** | **HTTP, DNS, TCP, ping and more** | **[Built in, opt-in](UPTIME.md)** |
+| [Homepage](https://gethomepage.dev/configs/services/) | YAML | Ping and URL response time | — |
+| [Homarr](https://homarr.dev/docs/management/apps/) | Visual editor | HTTP app status | [Displays Uptime Kuma status](https://homarr.dev/docs/integrations/uptime-kuma/) |
+| [Glance](https://github.com/glanceapp/glance/blob/main/docs/configuration.md) | YAML | HTTP monitor widget | — |
+| [Uptime Kuma](https://github.com/louislam/uptime-kuma) | — | HTTP, DNS, TCP, ping and more | Built in |
+| [Gatus](https://github.com/TwiN/gatus) | — | [YAML rules for response time, content and more](https://github.com/TwiN/gatus/blob/master/config.yaml) | Built in |
+
+A dash means the project focuses on other tasks. Already running Uptime Kuma? [Show its heartbeat summary in Nucleus](ADAPTERS.md) and keep your existing checks and alerts.
+
+## What you can do
 
 - **Make it yours.** Search across groups, drag links into place and choose a grid or list. Each browser remembers its own theme, wallpaper and layout.
-- **Connect live services.** Add [read-only integrations](ADAPTERS.md) for Proxmox, Docker, Jellyfin and Uptime Kuma. Open tabs share the same server-side poll.
+- **Connect live services.** Add [read-only integrations](ADAPTERS.md) for Proxmox, Docker, Jellyfin and Uptime Kuma. Each configured link gets one check per minute, however many tabs you open.
 - **Track uptime.** Enable [native monitoring](UPTIME.md) for heartbeat history, incidents, [notifications](ALERTS.md) and [status pages](STATUS.md).
 - **Work with an agent.** Review a proposed dashboard, edit individual changes and save when ready. You can also do everything by hand.
 
