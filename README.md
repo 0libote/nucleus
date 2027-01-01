@@ -15,7 +15,27 @@ Nucleus ships the frontend inside one Rust binary. The default dashboard stores 
 
 > **Keep the backend private.** Nucleus listens on loopback without built-in authentication. Use the [authenticated proxy](deploy/README.md) for trusted LAN access. See the [security policy](SECURITY.md) before sharing access.
 
-## Try it
+## Container images
+
+Choose a channel from [GitHub Container Registry](https://github.com/0libote/nucleus/pkgs/container/nucleus). Images support Linux AMD64 and ARM64.
+
+| Image tag | Updates |
+| --- | --- |
+| `ghcr.io/0libote/nucleus:nightly` | Each successfully built push to `main` |
+| `ghcr.io/0libote/nucleus:latest` | Newest stable version |
+| `ghcr.io/0libote/nucleus:1.2.3` | One specific release, using its number without the leading `v` |
+
+Use a published version from [Releases](https://github.com/0libote/nucleus/releases) in place of the example. The first stable tag creates `latest`. Pull the image and recreate the container to pick up a new build.
+
+```sh
+docker run --rm -p 127.0.0.1:7576:7576 -v nucleus-data:/data ghcr.io/0libote/nucleus:nightly
+```
+
+Open [Nucleus](http://127.0.0.1:7576). The image runs as UID 10001 and stores state in `/data`. Add `-e NUCLEUS_UPTIME=1` before the image name to enable monitoring. The image listens on all interfaces **inside the container**. Keep the host mapping on loopback, avoid host networking and use a network isolated from untrusted containers.
+
+Stable releases also include Linux binaries, a versioned source archive and SHA-256 checksums. Run `nucleus --version` to identify a build.
+
+## Try it from source
 
 With stable Rust installed, run `cargo run --release --locked` and open [Nucleus](http://127.0.0.1:7576). The example uses placeholder hosts. Choose **Edit dashboard** to replace them. Click a link in edit mode to change its name, address or group. Drag the handles or use the arrows to reorder, **Undo** to step back and **Save dashboard** to publish locally.
 

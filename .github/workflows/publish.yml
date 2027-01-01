@@ -1,0 +1,140 @@
+name: Publish
+
+on:
+  push:
+    branches: [main]
+    tags: ["v[0-9]+.[0-9]+.[0-9]+", "[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+env:
+  IMAGE: ghcr.io/${{ github.repository }}
+
+jobs:
+  build:
+    if: github.event.deleted == false && (github.ref_type == 'branch' || github.event.created)
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 35
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            arch: amd64
+          - runner: ubuntu-24.04-arm
+            arch: arm64
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Set package version
+        run: |
+          if [[ "$GITHUB_REF_TYPE" == tag ]]; then
+            version=$(python3 .github/scripts/version.py "$GITHUB_REF_NAME")
+          else
+            version=$(python3 .github/scripts/version.py "$GITHUB_SHA" --nightly)
+          fi
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - name: Test and package
+        run: |
+          cargo test --locked --all-features
+          cargo build --release --locked --all-features
+          python3 deploy/test_uptime.py target/release/nucleus
+          bash .github/scripts/package.sh "$VERSION" "${{ matrix.arch }}"
+      - uses: docker/setup-buildx-action@v3
+      - name: Smoke test and push platform digest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          build=(docker buildx build --provenance=false
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
+            --label "org.opencontainers.image.revision=$GITHUB_SHA"
+            --label "org.opencontainers.image.version=$VERSION"
+            --label "org.opencontainers.image.licenses=MIT")
+          "${build[@]}" --load -t nucleus:test image
+          bash .github/scripts/smoke.sh nucleus:test "$VERSION"
+          "${build[@]}" --output "type=image,name=$IMAGE,push-by-digest=true,push=true" \
+            --metadata-file metadata.json image
+          jq -er '."containerimage.digest"' metadata.json > "dist/${{ matrix.arch }}.digest"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: linux-${{ matrix.arch }}
+          path: dist/
+          retention-days: 3
+
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    concurrency: publish-${{ github.ref_type }}
+    permissions:
+      packages: write
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: linux-*
+          merge-multiple: true
+          path: dist
+      - uses: docker/setup-buildx-action@v3
+      - name: Publish multi-platform image and stable release
+        working-directory: dist
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          images=("$IMAGE@$(cat amd64.digest)" "$IMAGE@$(cat arm64.digest)")
+          if [[ "$GITHUB_REF_TYPE" == branch ]]; then
+            head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
+            if [[ "$head" == "$GITHUB_SHA" ]]; then
+              docker buildx imagetools create -t "$IMAGE:nightly" "${images[@]}"
+            fi
+            exit 0
+          fi
+
+          version=${GITHUB_REF_NAME#v}
+          tags=(-t "$IMAGE:$version")
+          latest=false
+          versions=$(gh release list --exclude-drafts --exclude-pre-releases --limit 1000 --json tagName --jq '.[].tagName' | sed 's/^v//')
+          if grep -Fxq "$version" <<< "$versions"; then
+            echo "::error::Version $version has already been published."
+            exit 1
+          fi
+          if [[ $(printf '%s\n' "$versions" "$version" | sort -V | tail -1) == "$version" ]]; then
+            tags+=(-t "$IMAGE:latest")
+            latest=true
+          fi
+          sha256sum -- *.tar.gz > SHA256SUMS
+          docker buildx imagetools create "${tags[@]}" "${images[@]}"
+          gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
+            --title "Nucleus $version" --latest="$latest" ./*.tar.gz SHA256SUMS
+
+  sync-version:
+    needs: publish
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Advance Cargo metadata on main
+        run: |
+          python3 .github/scripts/version.py "$GITHUB_REF_NAME" --sync
+          git add Cargo.toml Cargo.lock
+          if ! git diff --cached --quiet; then
+            git config user.name 'github-actions[bot]'
+            git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+            git commit -m "chore: sync package version to ${GITHUB_REF_NAME#v}"
+            git push origin HEAD:main
+          fi

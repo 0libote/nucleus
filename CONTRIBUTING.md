@@ -26,3 +26,20 @@ Run `cargo audit` for dependency changes. For deployment changes, run the [LAN](
 For UI work, compare the same example data, viewport and theme before and after. For performance work, describe the workload and repeat measurements. See the [Linux benchmarks](benchmarks/README.md) and [shared polling benchmark](benchmarks/POLLING.md).
 
 Keep pull requests focused. Explain the problem, what changed and how you checked it. Use fictional data in screenshots and remove private information from logs.
+
+## Publishing
+
+The [Publish workflow](.github/workflows/publish.yml) builds on native Linux AMD64 and ARM64 runners. Both builds must pass the uptime lifecycle and container smoke tests before a channel moves. Each push to `main` builds a nightly. A superseded build skips the channel update.
+
+To publish a stable release, create and push one new tag on the intended commit after the workflow is on `main`. For example, replace `v1.2.3` with the next version.
+
+```sh
+git tag v1.2.3 origin/main
+git push origin v1.2.3
+```
+
+Use either `v1.2.3` or `1.2.3` once per version. Let the workflow create the GitHub Release and generate its notes. The tag sets the version in Cargo metadata, both binaries and the image labels. Backfills get their own image tag and release while the highest stable version retains `latest`.
+
+After publication, the workflow advances the Cargo manifest and lockfile on `main` if behind. The original Git tag and GitHub’s automatic source snapshots retain the tagged files. Use the attached `nucleus-<version>-source.tar.gz` for the stamped source. If branch rules block the bot push, run `python3 .github/scripts/version.py v1.2.3 --sync` on a branch and merge the two Cargo files through normal review.
+
+Actions needs write access to packages and repository contents. Confirm the GHCR package allows public pulls before advertising anonymous access. A private package requires authentication even when the repository is public.

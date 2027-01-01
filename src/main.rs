@@ -257,13 +257,17 @@ async fn guard(headers: HeaderMap, req: axum::extract::Request, next: Next) -> R
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<_> = std::env::args().skip(1).collect();
     match args.as_slice() {
+        [cmd] if cmd == "--version" => {
+            println!("nucleus {}", env!("CARGO_PKG_VERSION"));
+            return Ok(());
+        }
         [cmd, path] if cmd == "check" => {
             parse(&fs::read_to_string(path)?)?;
             println!("Valid Nucleus dashboard");
             return Ok(());
         }
         [] => (),
-        _ => return Err("Usage: nucleus [check path.json]".into()),
+        _ => return Err("Usage: nucleus [--version | check path.json]".into()),
     }
     let adapters = adapters::load()?;
     let has_live = !adapters.is_empty();
@@ -431,8 +435,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .merge(live)
         .layer(DefaultBodyLimit::max(256 * 1024))
         .layer(middleware::from_fn(guard));
-    let listener = tokio::net::TcpListener::bind(ADDRESS).await?;
-    println!("Nucleus at http://{ADDRESS}");
+    let bind = if std::env::var("NUCLEUS_CONTAINER").as_deref() == Ok("1") {
+        "0.0.0.0:7576"
+    } else {
+        ADDRESS
+    };
+    let listener = tokio::net::TcpListener::bind(bind).await?;
+    println!("Nucleus at http://{bind}");
     axum::serve(listener, app).await?;
     Ok(())
 }

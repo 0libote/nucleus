@@ -4,6 +4,7 @@
 
 ### Added
 
+- Nightly and stable container images, Linux AMD64 and ARM64 archives, checksums and a `--version` command.
 - Dashboard settings for theme, wallpaper, layout and where service links open.
 - Automated checks for both Rust feature configurations, proxy access, uptime and dependency advisories.
 
