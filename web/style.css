@@ -40,7 +40,7 @@
 }
 body {
   margin: 0;
-  padding: 0 0 132px;
+  padding: 0 0 40px;
   letter-spacing: -0.02em;
 }
 h1,
@@ -53,13 +53,10 @@ nav,
 footer,
 h2,
 .heading,
-.tabs,
-#dock,
 #finder,
 .row,
 .item,
 button,
-.tabs a,
 .choices,
 .metrics {
   display: flex;
@@ -70,8 +67,6 @@ button,
   justify-content: space-between;
 }
 nav,
-.tabs,
-#dock > .tool,
 #finder,
 dialog,
 .row,
@@ -83,8 +78,6 @@ dialog,
   backdrop-filter: blur(22px) saturate(142%);
 }
 nav,
-.tabs,
-#dock > .tool,
 #finder {
   border-radius: 99px;
   padding: 3px;
@@ -102,8 +95,7 @@ select {
   padding: 10px 14px;
   max-width: 100%;
 }
-button,
-.tabs a {
+button {
   cursor: pointer;
   justify-content: center;
   font-size: 14px;
@@ -112,8 +104,7 @@ button,
   text-decoration: none;
   color: inherit;
 }
-button:hover,
-.tabs a:hover {
+button:hover {
   background: var(--hover);
 }
 button:disabled {
@@ -512,49 +503,10 @@ progress {
   accent-color: var(--accent);
   height: 7px;
 }
-#dock {
-  position: fixed;
-  bottom: calc(20px + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 2;
-  gap: 12px;
-}
-.tabs,
-#dock > .tool {
-  background: var(--glass);
-  padding: 5px;
-  box-shadow:
-    0 8px 24px #08164330,
-    inset 0 1px 2px #fff4;
-}
-.tabs a {
-  flex-direction: column;
-  background: none;
-  border: none;
-  font-size: 11px;
-  gap: 3px;
-  padding: 6px;
-  width: 82px;
-  border-radius: 40px;
-}
-.tabs svg {
-  width: 21px;
-  height: 21px;
-}
-#dock > .tool {
-  width: 58px;
-  height: 58px;
-}
 #finder {
-  position: fixed;
-  bottom: calc(94px + env(safe-area-inset-bottom));
-  left: 50%;
-  transform: translateX(-50%);
-  z-index: 4;
+  width: min(440px, 100%);
   padding: 5px 6px 5px 17px;
   background: var(--sheet);
-  width: min(440px, 92%);
 }
 #finder:has(input:focus-visible) {
   outline: 3px solid var(--accent);
@@ -686,7 +638,7 @@ section > button {
 #toast {
   position: fixed;
   left: 50%;
-  bottom: calc(100px + env(safe-area-inset-bottom));
+  bottom: calc(24px + env(safe-area-inset-bottom));
   z-index: 5;
   max-width: min(360px, calc(100vw - 32px));
   padding: 11px 18px;
@@ -870,8 +822,7 @@ body:has(dialog[open]) {
   }
 }
 @media (max-width: 590px) {
-  button,
-  .tabs a {
+  button {
     min-width: 44px;
     min-height: 44px;
   }
@@ -933,12 +884,6 @@ body:has(dialog[open]) {
   }
   .item em {
     font-size: 11px;
-  }
-  .tabs a {
-    width: clamp(64px, 20vw, 85px);
-  }
-  #dock {
-    gap: 9px;
   }
   dialog,
   #sheet {
@@ -1015,6 +960,62 @@ body:has(dialog[open]) {
 
 .bar > .uptime-link {
   display: none;
+}
+.bar:has(#finder) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+}
+.bar:has(#finder) #finder {
+  justify-self: center;
+}
+.bar:has(#finder) nav {
+  justify-self: end;
+}
+.bar nav > .uptime-link {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 6px;
+  width: auto;
+  padding: 0 14px;
+  border-radius: 100px;
+  color: inherit;
+  font-size: 14px;
+  font-weight: 550;
+  text-decoration: none;
+}
+.bar nav > .uptime-link:hover {
+  background: var(--hover);
+}
+@media (max-width: 760px) {
+  .bar:has(#finder) {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .bar:has(#finder) #finder {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    width: 100%;
+  }
+}
+@media (max-width: 590px) {
+  .bar nav > .uptime-link {
+    width: calc(var(--bar-height) - 8px);
+    padding: 0;
+    justify-content: center;
+  }
+  .bar nav > .uptime-link span {
+    display: none;
+  }
+}
+@media (max-width: 367px) {
+  .bar:has(#finder) {
+    gap: 4px;
+  }
+  .bar:has(#finder) .brand {
+    font-size: 0;
+    gap: 0;
+  }
 }
 nav:empty {
   visibility: hidden;
