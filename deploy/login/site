@@ -7,9 +7,9 @@ map $http_origin $nucleus_bad_origin {
 map "$remote_user:$request_method:$request_uri" $nucleus_denied {
     default 1;
     ~^: 0;
-    ~^oliver: 0;
-    ~^homarr-agent:GET:/(agent\.md|example\.json|board|draft)$ 0;
-    ~^homarr-agent:POST:/draft$ 0;
+    ~^owner: 0;
+    ~^agent:GET:/(agent\.md|example\.json|board|draft)$ 0;
+    ~^agent:POST:/draft$ 0;
 }
 map "$request_method:$uri" $nucleus_login_key {
     "POST:/login" $binary_remote_addr;
@@ -23,7 +23,7 @@ server {
     access_log off;
     error_log /dev/null;
     location = /verify {
-        if ($remote_user != oliver) { return 403; }
+        if ($remote_user != owner) { return 403; }
         auth_basic "Nucleus";
         auth_basic_user_file /etc/nginx/nucleus/users;
         empty_gif;
@@ -43,7 +43,7 @@ server {
     if ($nucleus_bad_origin) { return 403; }
     if ($nucleus_denied) { return 403; }
 
-    allow 192.168.1.0/24;
+    allow 192.0.2.0/24;
     deny all;
     access_log off;
     error_log /dev/null;

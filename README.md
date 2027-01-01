@@ -1,10 +1,66 @@
 # Nucleus
 
-A small, self-hosted dashboard written in Rust. Describe your services to an agent, open its proposal, then change any part of the board yourself.
+**A homelab dashboard built to use as little memory and CPU as possible.**
 
-**Early prototype** · One local dashboard, grouped shortcuts and search. The release binary includes the frontend. No Node runtime, external fonts, database or model account required.
+One Rust binary serves the entire dashboard. One JSON file stores your links. You can search, rearrange and edit them in your browser without running a database, a Node.js server or an AI model.
 
-## Try it
+Nucleus also offers a **built-in alternative to Uptime Kuma**. Enable [uptime monitoring](UPTIME.md) to check your services, get outage alerts and publish status pages without running a separate monitoring server.
+
+Nucleus used **6.4 MiB of RAM at idle** with the example dashboard and monitoring off. [Compare six self-hosted tools](#how-light-is-it).
+
+![Nucleus in dark mode with infrastructure, media and workspace shortcuts](docs/images/dark.png)
+
+[Light mode](docs/images/light.png) · [Uptime console](docs/images/uptime.png) · [Example dashboard](web/example.json) · [Roadmap](#roadmap)
+
+## How light is it?
+
+We ran six servers on the same Linux host with no open tabs or active service checks. These are **idle baselines** before adding your own services.
+
+| Project | Idle RAM | Idle CPU | App launcher | Outage alerts |
+| :--- | ---: | ---: | :---: | :---: |
+| **Nucleus** | **6.4 MiB** | **&lt;0.01%** | **Visual** | **Optional** |
+| [Glance](https://github.com/glanceapp/glance/blob/main/docs/configuration.md) | 16.5 MiB | &lt;0.01% | YAML | — |
+| [Gatus](https://github.com/TwiN/gatus) | 23.7 MiB | &lt;0.01% | — | Built in |
+| [Homepage](https://gethomepage.dev/configs/services/) | 158.1 MiB | &lt;0.01% | YAML | — |
+| [Uptime Kuma](https://github.com/louislam/uptime-kuma) † | 162.4 MiB | 0.94% | — | Built in |
+| [Homarr](https://homarr.dev/docs/management/apps/) † | 188.0 MiB | 0.11% | Visual | — |
+
+Median of three 30-second trials. RAM is resident memory (RSS). CPU is a percentage of one core. Nucleus ran with monitoring off. [Method, versions and raw readings](benchmarks/IDLE.md)
+
+† Uptime Kuma and Homarr were awaiting setup. Homarr includes Redis and had an icon cache error. These figures describe the initial server processes, before either app served a configured dashboard.
+
+In a separate [five-run startup test](benchmarks/README.md), Nucleus took a median **2.1 ms** from process launch to the first complete HTTP response on loopback, excluding browser rendering.
+
+## What you can do
+
+- **Make it yours.** Search across groups, drag links into place and choose a grid or list. Each browser remembers its own theme, wallpaper and layout.
+- **Connect live services.** Add [read-only integrations](ADAPTERS.md) for Proxmox, Docker, Jellyfin and Uptime Kuma. Each configured link gets one check per minute, however many tabs you open.
+- **Track uptime.** Enable [native monitoring](UPTIME.md) for heartbeat history, incidents, [notifications](ALERTS.md) and [status pages](STATUS.md).
+- **Work with an agent.** Review a proposed dashboard, edit individual changes and save when ready. You can also do everything by hand.
+
+> **Keep the backend private.** Nucleus listens on loopback without built-in authentication. Use the [authenticated proxy](deploy/README.md) for trusted LAN access. See the [security policy](SECURITY.md) before sharing access.
+
+## Container images
+
+Choose a channel from [GitHub Container Registry](https://github.com/0libote/nucleus/pkgs/container/nucleus). Images support Linux AMD64 and ARM64.
+
+| Image tag | Updates |
+| --- | --- |
+| `ghcr.io/0libote/nucleus:nightly` | Each successfully built push to `main` |
+| `ghcr.io/0libote/nucleus:latest` | Newest stable version |
+| `ghcr.io/0libote/nucleus:1.2.3` | One specific release, using its number without the leading `v` |
+
+Use a published version from [Releases](https://github.com/0libote/nucleus/releases) in place of the example. The first stable tag creates `latest`. Pull the image and recreate the container to pick up a new build.
+
+```sh
+docker run --rm -p 127.0.0.1:7576:7576 -v nucleus-data:/data ghcr.io/0libote/nucleus:nightly
+```
+
+Open [Nucleus](http://127.0.0.1:7576). The image runs as UID 10001 and stores state in `/data`. Add `-e NUCLEUS_UPTIME=1` before the image name to enable monitoring. The image listens on all interfaces **inside the container**. Keep the host mapping on loopback, avoid host networking and use a network isolated from untrusted containers.
+
+The [rolling nightly prerelease](https://github.com/0libote/nucleus/releases/tag/nightly) and [stable releases](https://github.com/0libote/nucleus/releases/latest) both include Linux AMD64 and ARM64 binaries, a versioned source archive and SHA-256 checksums. Nightly downloads are replaced on each successful build. Run `nucleus --version` to identify a build.
+
+## Try it from source
 
 With stable Rust installed, run `cargo run --release --locked` and open [Nucleus](http://127.0.0.1:7576). The example uses placeholder hosts. Choose **Edit dashboard** to replace them. Click a link in edit mode to change its name, address or group. Drag the handles or use the arrows to reorder, **Undo** to step back and **Save dashboard** to publish locally.
 
@@ -12,7 +68,7 @@ Open **Settings** in the header to choose a theme, wallpaper, grid or list layou
 
 The binary reads and writes `dashboard.json` in its working directory. Run one instance per directory. Use **Export** for a portable copy. Unsaved changes live in the tab and disappear on reload.
 
-## Give it to an agent
+## Build a dashboard with an agent
 
 For an agent running on the same machine, try this prompt with your own service addresses.
 
@@ -24,15 +80,16 @@ For a remote model, use **Build with AI** to copy the instructions and current b
 
 Validate a file offline with `cargo run --locked -- check web/example.json`.
 
-## Design rules
-
-The author chooses content, order and a small set of semantic icons. Nucleus owns the grid, type scale, colors, spacing and responsive behavior. Both authoring paths produce the same document. Every field in an agent proposal has a corresponding editor control, apart from the format version.
-
-New widget types should ship with an editor, validation and an export round-trip test. Keep credentials outside the board. Prefer measured data over decorative graphs or invented health indicators.
-
 ## Optional uptime monitoring
 
 [Enable the uptime console](UPTIME.md) for scheduled checks, heartbeat history, incidents, notifications, maintenance and status pages. The default build omits this module.
+
+<details>
+<summary>Preview the uptime console with simulated services</summary>
+
+![Five example monitors with their latest check results](docs/images/uptime.png)
+
+</details>
 
 ## Live services
 
@@ -46,10 +103,16 @@ The server binds to 127.0.0.1:7576 and expects that exact host. It has no authen
 
 Only the latest agent proposal is retained in memory. The review link opens that slot. Saving clears it. A stale save returns HTTP 409. Export your edits before refreshing.
 
-## Development
+## Roadmap
 
-Run `cargo fmt --check`, `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warnings`. Rebuild after editing embedded assets.
+Current priorities are responsive layouts on smaller screens, easier access to search and more background choices. These are proposals and may change as people try the dashboard.
 
-Run the [Linux release benchmarks](benchmarks/README.md) for startup, idle memory and CPU, and HTTP latency. The baseline uses a static example board with integrations disabled. Run the [shared polling benchmark](benchmarks/POLLING.md) separately to test concurrent clients and simulated services.
+## Contributing
+
+See the [contributor guide](CONTRIBUTING.md) for development checks, design principles and benchmarks. The [changelog](CHANGELOG.md) tracks changes on the main branch.
+
+## License
+
+Nucleus is available under the [MIT license](LICENSE).
 
 The day and night wallpapers are WebP conversions of [Orbit’s Horizon artwork](https://github.com/ashhart/Orbit/tree/main/Orbit/Assets.xcassets/Horizon.imageset), © 2026 Orbit contributors, distributed under the [MIT license](web/art/LICENSE). The embedded server includes the license at `/art-license`.

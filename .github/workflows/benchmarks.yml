@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - run: cargo build --release --locked
       - name: Measure release binary and enforce budgets
         run: python3 benchmarks/run.py > "$RUNNER_TEMP/results.json"

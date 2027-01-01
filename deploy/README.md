@@ -51,6 +51,8 @@ rewriting Host for Nucleus. Requests without Origin still require login.
 The proxy removes Authorization and rewrites loopback links in JavaScript
 and plain text, including the draft review URL. Dashboard JSON is unchanged.
 
+The example disables site access and error logs because heartbeat URLs contain secrets. Check any upstream logging separately. For cookie-based access, see the [alternative session proxy](login/README.md).
+
 ## Verify
 
 On the host, `ss -lnt 'sport = :7576'` must show only `127.0.0.1:7576`.
