@@ -2,11 +2,14 @@
 
 Use this site **in place of** the Basic-only nginx site. It expects the existing
 TLS files, nginx users file, LAN subnet, account names and Nucleus on loopback
-port 7576. Check the two account names in the map and the owner in /verify
+port 7576. The example allows only the documentation subnet `192.0.2.0/24`.
+Check the owner and agent names in the map and the owner in /verify
 against the users file. Requires Python 3, nginx with auth_request, empty_gif,
-SSL and sub_filter, and free loopback ports 7578 and 7579. Keep the existing
-7577 health probe. Run these commands as root from this directory, setting
-`ip` to the server's LAN IPv4 address first.
+SSL and sub_filter, and free loopback ports 7578 and 7579. Port 7577 serves a local health probe. Run these commands as root from this directory, setting
+`ip` to the server's LAN IPv4 address and `lan` to the trusted IPv4 subnet in CIDR notation first.
+
+The example permits LAN clients to read `/status/homelab` and its status assets
+without signing in. Remove that location block if the page should stay private.
 
 ```sh
 install -d -m 0755 /opt/nucleus-login
@@ -15,7 +18,8 @@ install -m 0644 nucleus-login.service /etc/systemd/system/
 systemctl daemon-reload
 systemctl enable --now nucleus-login
 cp -L /etc/nginx/sites-enabled/nucleus /root/nucleus-before-login.conf
-sed "s/192.0.2.10/${ip:?set the LAN address}/g" site >/etc/nginx/sites-enabled/nucleus
+sed -e "s/192[.]0[.]2[.]10/${ip:?set the LAN address}/g" \
+    -e "s|192[.]0[.]2[.]0/24|${lan:?set the LAN subnet}|g" site >/etc/nginx/sites-enabled/nucleus
 nginx -t && systemctl reload nginx
 curl -fsS http://127.0.0.1:7577/healthz -o /dev/null
 ```

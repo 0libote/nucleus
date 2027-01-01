@@ -45,7 +45,7 @@ def test(directory, backend):
         "-keyout", "key.pem", "-out", "fullchain.pem",
     ], cwd=directory, check=True, stderr=subprocess.DEVNULL)
     context = ssl.create_default_context(cafile=str(directory / "fullchain.pem"))
-    passwords = {name: secrets.token_hex(16) for name in ("oliver", "homarr-agent")}
+    passwords = {name: secrets.token_hex(16) for name in ("owner", "agent")}
     with (directory / "users").open("w") as users:
         for name, password in passwords.items():
             digest = subprocess.check_output(
@@ -55,7 +55,7 @@ def test(directory, backend):
 
     config = Path(__file__).with_name("site").read_text()
     config = config.replace("192.0.2.10", "127.0.0.1").replace(":7575", f":{port}")
-    config = config.replace("192.168.1.0/24", "127.0.0.1/32").replace(":7576", f":{backend}")
+    config = config.replace("192.0.2.0/24", "127.0.0.1/32").replace(":7576", f":{backend}")
     config = config.replace("/etc/nginx/nucleus", str(directory))
     (directory / "nginx.conf").write_text("""
         daemon off;
@@ -126,7 +126,7 @@ def test(directory, backend):
         request("/live", 401, Cookie=cookie+"bad")
         request("/board", 403, method="PUT", Cookie=cookie, Origin="null")
         request("/live", 403, agent, Cookie=cookie)
-        request("/live", 401, Authorization="Basic b2xpdmVyOndyb25n", Cookie=cookie)
+        request("/live", 401, Authorization="Basic " + base64.b64encode(b"owner:wrong").decode(), Cookie=cookie)
         request("/board", 200, owner, method="PUT")
         request("/board", 200, agent)
         request("/board", 403, agent, method="PUT")

@@ -1,0 +1,29 @@
+name: Checks
+
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  rust:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: cargo fmt --check
+      - run: cargo clippy --locked --all-targets -- -D warnings
+      - run: cargo test --locked
+      - run: cargo run --locked -- check web/example.json
+      - run: cargo clippy --locked --all-features --all-targets -- -D warnings
+      - run: cargo test --locked --all-features
+      - name: Test LAN access and monitoring with disposable state
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y nginx
+          cargo build --locked --all-features
+          python3 deploy/test.py target/debug/nucleus
+          python3 deploy/login/test.py
+          python3 deploy/test_uptime.py target/debug/nucleus

@@ -1,8 +1,19 @@
 # Nucleus
 
-A small, self-hosted dashboard written in Rust. Describe your services to an agent, open its proposal, then change any part of the board yourself.
+A self-hosted dashboard for your homelab. Group your services, see what’s running and check when a service last went down.
 
-**Early prototype** · One local dashboard, grouped shortcuts and search. The release binary includes the frontend. No Node runtime, external fonts, database or model account required.
+![Nucleus in dark mode with infrastructure, media and workspace shortcuts](docs/images/dark.png)
+
+[Light mode](docs/images/light.png) · [Uptime console](docs/images/uptime.png) · [Example dashboard](web/example.json) · [Roadmap](#roadmap)
+
+Nucleus ships the frontend inside one Rust binary. The default dashboard stores your links in a JSON file and needs no database, Node runtime or model account.
+
+- **Make it yours.** Search across groups, drag links into place and choose a grid or list. Each browser remembers its own theme, wallpaper and layout.
+- **Connect live services.** Add [read-only integrations](ADAPTERS.md) for Proxmox, Docker, Jellyfin and Uptime Kuma. Open tabs share the same server-side poll.
+- **Track uptime.** Enable [native monitoring](UPTIME.md) for heartbeat history, incidents, [notifications](ALERTS.md) and [status pages](STATUS.md).
+- **Work with an agent.** Review a proposed dashboard, edit individual changes and save when ready. You can also do everything by hand.
+
+> **Keep the backend private.** Nucleus listens on loopback without built-in authentication. Use the [authenticated proxy](deploy/README.md) for trusted LAN access. See the [security policy](SECURITY.md) before sharing access.
 
 ## Try it
 
@@ -12,7 +23,7 @@ Open **Settings** in the header to choose a theme, wallpaper, grid or list layou
 
 The binary reads and writes `dashboard.json` in its working directory. Run one instance per directory. Use **Export** for a portable copy. Unsaved changes live in the tab and disappear on reload.
 
-## Give it to an agent
+## Build a dashboard with an agent
 
 For an agent running on the same machine, try this prompt with your own service addresses.
 
@@ -24,15 +35,16 @@ For a remote model, use **Build with AI** to copy the instructions and current b
 
 Validate a file offline with `cargo run --locked -- check web/example.json`.
 
-## Design rules
-
-The author chooses content, order and a small set of semantic icons. Nucleus owns the grid, type scale, colors, spacing and responsive behavior. Both authoring paths produce the same document. Every field in an agent proposal has a corresponding editor control, apart from the format version.
-
-New widget types should ship with an editor, validation and an export round-trip test. Keep credentials outside the board. Prefer measured data over decorative graphs or invented health indicators.
-
 ## Optional uptime monitoring
 
 [Enable the uptime console](UPTIME.md) for scheduled checks, heartbeat history, incidents, notifications, maintenance and status pages. The default build omits this module.
+
+<details>
+<summary>Preview the uptime console with simulated services</summary>
+
+![Five example monitors with their latest check results](docs/images/uptime.png)
+
+</details>
 
 ## Live services
 
@@ -46,10 +58,16 @@ The server binds to 127.0.0.1:7576 and expects that exact host. It has no authen
 
 Only the latest agent proposal is retained in memory. The review link opens that slot. Saving clears it. A stale save returns HTTP 409. Export your edits before refreshing.
 
-## Development
+## Roadmap
 
-Run `cargo fmt --check`, `cargo test --locked` and `cargo clippy --locked --all-targets -- -D warnings`. Rebuild after editing embedded assets.
+Current priorities are responsive layouts on smaller screens, easier access to search and more background choices. These are proposals and may change as people try the dashboard.
 
-Run the [Linux release benchmarks](benchmarks/README.md) for startup, idle memory and CPU, and HTTP latency. The baseline uses a static example board with integrations disabled. Run the [shared polling benchmark](benchmarks/POLLING.md) separately to test concurrent clients and simulated services.
+## Contributing
+
+See the [contributor guide](CONTRIBUTING.md) for development checks, design principles and benchmarks. The [changelog](CHANGELOG.md) tracks changes on the main branch.
+
+## License
+
+Nucleus is available under the [MIT license](LICENSE).
 
 The day and night wallpapers are WebP conversions of [Orbit’s Horizon artwork](https://github.com/ashhart/Orbit/tree/main/Orbit/Assets.xcassets/Horizon.imageset), © 2026 Orbit contributors, distributed under the [MIT license](web/art/LICENSE). The embedded server includes the license at `/art-license`.

@@ -1,6 +1,6 @@
 use super::Monitor;
 use hickory_proto::{
-    op::{Message, MessageType, Query, ResponseCode},
+    op::{Message, MessageType, OpCode, Query, ResponseCode},
     rr::{Name, RData, RecordType},
 };
 use reqwest::{Client, Method, tls::TlsInfo};
@@ -367,36 +367,34 @@ async fn exchange<'a>(
 async fn dns(socket: UdpSocket, query: Query, expected: Option<IpAddr>) -> Result<String, String> {
     let mut id = [0; 2];
     getrandom::fill(&mut id).map_err(|_| "Cannot generate DNS ID")?;
-    let mut request = Message::new();
-    request
-        .set_id(u16::from_be_bytes(id))
-        .set_recursion_desired(true)
-        .add_query(query.clone());
+    let mut request = Message::new(u16::from_be_bytes(id), MessageType::Query, OpCode::Query);
+    request.metadata.recursion_desired = true;
+    request.add_query(query.clone());
     let wire = request.to_vec().map_err(|_| "Invalid DNS query")?;
     let mut buffer = [0; 4097];
     let bytes = exchange(&socket, &wire, &mut buffer).await?;
     let reply = Message::from_vec(bytes).map_err(|_| "Invalid DNS response")?;
-    if reply.message_type() != MessageType::Response
-        || reply.id() != request.id()
-        || reply.op_code() != request.op_code()
-        || reply.queries() != request.queries()
-        || reply.truncated()
-        || reply.response_code() != ResponseCode::NoError
+    if reply.metadata.message_type != MessageType::Response
+        || reply.metadata.id != request.metadata.id
+        || reply.metadata.op_code != request.metadata.op_code
+        || reply.queries != request.queries
+        || reply.metadata.truncation
+        || reply.metadata.response_code != ResponseCode::NoError
     {
         return Err("DNS query failed".into());
     }
     let mut name = query.name();
-    for _ in 0..=reply.answers().len() {
+    for _ in 0..=reply.answers.len() {
         let mut alias = None;
         for record in reply
-            .answers()
+            .answers
             .iter()
-            .filter(|r| r.name() == name && r.dns_class() == query.query_class())
+            .filter(|r| &r.name == name && r.dns_class == query.query_class())
         {
-            if let RData::CNAME(cname) = record.data() {
+            if let RData::CNAME(cname) = &record.data {
                 alias = Some(&cname.0);
             } else if record.record_type() == query.query_type()
-                && let Some(ip) = record.data().ip_addr()
+                && let Some(ip) = record.data.ip_addr()
                 && expected.is_none_or(|e| e == ip)
             {
                 return Ok(format!("DNS {} matched", query.query_type()));
@@ -612,12 +610,12 @@ mod tests {
             for name in ["other.invalid.", "test.invalid."] {
                 let (n, peer) = server.recv_from(&mut buf).await.unwrap();
                 let mut msg = Message::from_vec(&buf[..n]).unwrap();
-                msg.set_message_type(MessageType::Response)
-                    .add_answer(Record::from_rdata(
-                        Name::from_ascii(name).unwrap(),
-                        60,
-                        RData::A(A::new(127, 0, 0, 1)),
-                    ));
+                msg.metadata.message_type = MessageType::Response;
+                msg.add_answer(Record::from_rdata(
+                    Name::from_ascii(name).unwrap(),
+                    60,
+                    RData::A(A::new(127, 0, 0, 1)),
+                ));
                 server.send_to(&msg.to_vec().unwrap(), peer).await.unwrap();
             }
         });

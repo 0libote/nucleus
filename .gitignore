@@ -3,3 +3,16 @@
 
 /monitors.json*
 /uptime.sqlite*
+
+.env
+.env.*
+!.env.example
+/integrations.json
+/alerts.json
+/status-pages.json
+/users
+*.pem
+*.key
+*.p12
+*.pfx
+__pycache__/
