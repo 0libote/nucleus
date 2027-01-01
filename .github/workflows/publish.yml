@@ -48,7 +48,7 @@ jobs:
           cargo build --release --locked --all-features
           python3 deploy/test_uptime.py target/release/nucleus
           bash .github/scripts/package.sh "$VERSION" "${{ matrix.arch }}"
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Smoke test and push platform digest
         env:
           GH_TOKEN: ${{ github.token }}
@@ -84,7 +84,7 @@ jobs:
           pattern: linux-*
           merge-multiple: true
           path: dist
-      - uses: docker/setup-buildx-action@v3
+      - uses: docker/setup-buildx-action@v4
       - name: Publish multi-platform image and GitHub release
         working-directory: dist
         env:
