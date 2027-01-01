@@ -6,7 +6,7 @@ One Rust binary serves the entire dashboard. One JSON file stores your links. Yo
 
 Nucleus also offers a **built-in alternative to Uptime Kuma**. Enable [uptime monitoring](UPTIME.md) to check your services, get outage alerts and publish status pages without running a separate monitoring server.
 
-**6.1 MiB of RAM at idle** was the highest reading across five Linux runs with the example dashboard and monitoring off. [See how we measured it](#how-light-is-it).
+Nucleus used **6.4 MiB of RAM at idle** with the example dashboard and monitoring off. [Compare six self-hosted tools](#how-light-is-it).
 
 ![Nucleus in dark mode with infrastructure, media and workspace shortcuts](docs/images/dark.png)
 
@@ -14,24 +14,22 @@ Nucleus also offers a **built-in alternative to Uptime Kuma**. Enable [uptime mo
 
 ## How light is it?
 
-On a Linux x86-64 host, the server took a median **2.1 ms** from launch to the first complete response over loopback. Across five three-second idle windows, the OS recorded **no CPU ticks** for Nucleus.
+We ran six servers on the same Linux host with no open tabs or active service checks. These are **idle baselines** before adding your own services.
 
-These [benchmark results](benchmarks/README.md) are for the server process at `352de49`, built with `cargo build --release --locked --all-features`. We used the [example board](web/example.json) with integrations and uptime monitoring off. Memory is resident set size (RSS), including shared pages. Startup excludes browser rendering, and CPU use below the OS timer’s resolution can go unrecorded.
+| Project | Idle RAM | Idle CPU | App launcher | Outage alerts |
+| :--- | ---: | ---: | :---: | :---: |
+| **Nucleus** | **6.4 MiB** | **&lt;0.01%** | **Visual** | **Optional** |
+| [Glance](https://github.com/glanceapp/glance/blob/main/docs/configuration.md) | 16.5 MiB | &lt;0.01% | YAML | — |
+| [Gatus](https://github.com/TwiN/gatus) | 23.7 MiB | &lt;0.01% | — | Built in |
+| [Homepage](https://gethomepage.dev/configs/services/) | 158.1 MiB | &lt;0.01% | YAML | — |
+| [Uptime Kuma](https://github.com/louislam/uptime-kuma) † | 162.4 MiB | 0.94% | — | Built in |
+| [Homarr](https://homarr.dev/docs/management/apps/) † | 188.0 MiB | 0.11% | Visual | — |
 
-## How Nucleus compares
+Median of three 30-second trials. RAM is resident memory (RSS). CPU is a percentage of one core. Nucleus ran with monitoring off. [Method, versions and raw readings](benchmarks/IDLE.md)
 
-Nucleus can be your start page, your uptime monitor, or both. Turn on monitoring and the same process keeps checking your services after you close the browser.
+† Uptime Kuma and Homarr were awaiting setup. Homarr includes Redis and had an icon cache error. These figures describe the initial server processes, before either app served a configured dashboard.
 
-| Project | App launcher | Service checks | Outage alerts & status pages |
-| --- | --- | --- | --- |
-| **Nucleus** | **Visual editor** | **HTTP, DNS, TCP, ping and more** | **[Built in, opt-in](UPTIME.md)** |
-| [Homepage](https://gethomepage.dev/configs/services/) | YAML | Ping and URL response time | — |
-| [Homarr](https://homarr.dev/docs/management/apps/) | Visual editor | HTTP app status | [Displays Uptime Kuma status](https://homarr.dev/docs/integrations/uptime-kuma/) |
-| [Glance](https://github.com/glanceapp/glance/blob/main/docs/configuration.md) | YAML | HTTP monitor widget | — |
-| [Uptime Kuma](https://github.com/louislam/uptime-kuma) | — | HTTP, DNS, TCP, ping and more | Built in |
-| [Gatus](https://github.com/TwiN/gatus) | — | [YAML rules for response time, content and more](https://github.com/TwiN/gatus/blob/master/config.yaml) | Built in |
-
-A dash means the project focuses on other tasks. Already running Uptime Kuma? [Show its heartbeat summary in Nucleus](ADAPTERS.md) and keep your existing checks and alerts.
+In a separate [five-run startup test](benchmarks/README.md), Nucleus took a median **2.1 ms** from process launch to the first complete HTTP response on loopback, excluding browser rendering.
 
 ## What you can do
 
