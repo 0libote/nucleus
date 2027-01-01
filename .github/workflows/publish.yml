@@ -92,6 +92,11 @@ jobs:
           GH_REPO: ${{ github.repository }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          if [[ $GITHUB_REF_TYPE == branch ]]; then
+            echo "$GITHUB_SHA" > VERSION
+          else
+            echo "$GITHUB_REF_NAME" > VERSION
+          fi
           sha256sum -- *.tar.gz > SHA256SUMS
           images=("$IMAGE@$(cat amd64.digest)" "$IMAGE@$(cat arm64.digest)")
           if [[ "$GITHUB_REF_TYPE" == branch ]]; then
@@ -106,10 +111,10 @@ jobs:
               test "$(cat prerelease)" = true
               gh api --method PATCH "repos/$GH_REPO/git/refs/tags/nightly" \
                 -f sha="$GITHUB_SHA" -F force=true --silent
-              gh release upload nightly ./*.tar.gz SHA256SUMS --clobber
+              gh release upload nightly ./*.tar.gz SHA256SUMS VERSION --clobber
               gh release edit nightly "${options[@]}" --draft=false
             else
-              gh release create nightly --target "$GITHUB_SHA" "${options[@]}" ./*.tar.gz SHA256SUMS
+              gh release create nightly --target "$GITHUB_SHA" "${options[@]}" ./*.tar.gz SHA256SUMS VERSION
             fi
             exit 0
           fi
@@ -128,7 +133,7 @@ jobs:
           fi
           docker buildx imagetools create "${tags[@]}" "${images[@]}"
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
-            --title "Nucleus $version" --latest="$latest" ./*.tar.gz SHA256SUMS
+            --title "Nucleus $version" --latest="$latest" ./*.tar.gz SHA256SUMS VERSION
 
   sync-version:
     needs: publish
