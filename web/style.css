@@ -1183,7 +1183,8 @@ main:has(#groups[aria-busy]) :is(h1, h2) {
 .preferences {
   padding: 0 20px;
 }
-.preferences label {
+.preferences label,
+#updates {
   display: flex;
   align-items: center;
   flex-wrap: wrap;

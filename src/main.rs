@@ -1,5 +1,6 @@
 mod adapters;
 mod engine;
+mod updates;
 #[cfg(feature = "uptime")]
 mod uptime;
 
@@ -416,6 +417,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             "/example.json",
             get(async || ([(header::CONTENT_TYPE, "application/json")], EXAMPLE)),
         )
+        .route("/updates", get(updates::check).post(updates::request))
         .route("/agent.md", get(async || include_str!("../DASHBOARD.md")))
         .route(
             "/draft",

@@ -66,6 +66,8 @@ With stable Rust installed, run `cargo run --release --locked` and open [Nucleus
 
 Open **Settings** in the header to choose a theme, wallpaper, grid or list layout, and where service links open. Preferences save in this browser. **Restore defaults** leaves your shared dashboard and monitors untouched.
 
+Settings also checks for Nucleus updates. Builds from a Git checkout on `main` track Main, published nightly builds track Nightly, and tagged releases track Stable. The Update button shows channel-specific steps by default. [Configure a host installer](deploy/updates.md) to install and restart directly from Settings.
+
 The binary reads and writes `dashboard.json` in its working directory. Run one instance per directory. Use **Export** for a portable copy. Unsaved changes live in the tab and disappear on reload.
 
 ## Build a dashboard with an agent
