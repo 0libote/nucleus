@@ -33,7 +33,7 @@ docker run --rm -p 127.0.0.1:7576:7576 -v nucleus-data:/data ghcr.io/0libote/nuc
 
 Open [Nucleus](http://127.0.0.1:7576). The image runs as UID 10001 and stores state in `/data`. Add `-e NUCLEUS_UPTIME=1` before the image name to enable monitoring. The image listens on all interfaces **inside the container**. Keep the host mapping on loopback, avoid host networking and use a network isolated from untrusted containers.
 
-Stable releases also include Linux binaries, a versioned source archive and SHA-256 checksums. Run `nucleus --version` to identify a build.
+The [rolling nightly prerelease](https://github.com/0libote/nucleus/releases/tag/nightly) and [stable releases](https://github.com/0libote/nucleus/releases/latest) both include Linux AMD64 and ARM64 binaries, a versioned source archive and SHA-256 checksums. Nightly downloads are replaced on each successful build. Run `nucleus --version` to identify a build.
 
 ## Try it from source
 

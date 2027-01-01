@@ -29,7 +29,7 @@ Keep pull requests focused. Explain the problem, what changed and how you checke
 
 ## Publishing
 
-The [Publish workflow](.github/workflows/publish.yml) builds on native Linux AMD64 and ARM64 runners. Both builds must pass the uptime lifecycle and container smoke tests before a channel moves. Each push to `main` builds a nightly. A superseded build skips the channel update.
+The [Publish workflow](.github/workflows/publish.yml) builds on native Linux AMD64 and ARM64 runners. Both builds must pass the uptime lifecycle and container smoke tests before a channel moves. Each push to `main` builds a nightly. The workflow moves the `nightly` tag to the built commit and refreshes one GitHub prerelease with fixed download names. Keep that tag and prerelease mutable. A superseded build skips the channel update.
 
 To publish a stable release, create and push one new tag on the intended commit after the workflow is on `main`. For example, replace `v1.2.3` with the next version.
 

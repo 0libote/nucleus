@@ -85,18 +85,31 @@ jobs:
           merge-multiple: true
           path: dist
       - uses: docker/setup-buildx-action@v3
-      - name: Publish multi-platform image and stable release
+      - name: Publish multi-platform image and GitHub release
         working-directory: dist
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          sha256sum -- *.tar.gz > SHA256SUMS
           images=("$IMAGE@$(cat amd64.digest)" "$IMAGE@$(cat arm64.digest)")
           if [[ "$GITHUB_REF_TYPE" == branch ]]; then
             head=$(gh api "repos/$GH_REPO/commits/main" --jq .sha)
-            if [[ "$head" == "$GITHUB_SHA" ]]; then
-              docker buildx imagetools create -t "$IMAGE:nightly" "${images[@]}"
+            if [[ "$head" != "$GITHUB_SHA" ]]; then
+              exit 0
+            fi
+            docker buildx imagetools create -t "$IMAGE:nightly" "${images[@]}"
+            notes="Development build from $GITHUB_SHA. Container image: \`$IMAGE:nightly\`."
+            options=(--prerelease --title "Nucleus Nightly" --notes "$notes")
+            if gh release view nightly --json isPrerelease --jq .isPrerelease > prerelease; then
+              test "$(cat prerelease)" = true
+              gh api --method PATCH "repos/$GH_REPO/git/refs/tags/nightly" \
+                -f sha="$GITHUB_SHA" -F force=true --silent
+              gh release upload nightly ./*.tar.gz SHA256SUMS --clobber
+              gh release edit nightly "${options[@]}" --draft=false
+            else
+              gh release create nightly --target "$GITHUB_SHA" "${options[@]}" ./*.tar.gz SHA256SUMS
             fi
             exit 0
           fi
@@ -113,7 +126,6 @@ jobs:
             tags+=(-t "$IMAGE:latest")
             latest=true
           fi
-          sha256sum -- *.tar.gz > SHA256SUMS
           docker buildx imagetools create "${tags[@]}" "${images[@]}"
           gh release create "$GITHUB_REF_NAME" --verify-tag --generate-notes \
             --title "Nucleus $version" --latest="$latest" ./*.tar.gz SHA256SUMS
