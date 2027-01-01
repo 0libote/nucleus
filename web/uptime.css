@@ -137,8 +137,8 @@ nav {
 }
 main {
   display: grid;
-  grid-template-columns: 310px minmax(0, 1fr);
-  gap: 28px;
+  grid-template-columns: clamp(300px, 22vw, 380px) minmax(0, 1fr);
+  gap: clamp(18px, 1.7vw, 34px);
   padding-bottom: 50px;
   align-items: start;
 }
